@@ -4,6 +4,8 @@ from urllib.parse import quote
 from typing import Any
 
 import requests
+from requests.adapters import HTTPAdapter
+from urllib3.util.retry import Retry
 
 
 BASE_URL = "https://api.upstox.com"
@@ -14,12 +16,31 @@ class UpstoxError(RuntimeError):
 
 
 class UpstoxClient:
-    def __init__(self, access_token: str, timeout: int = 20) -> None:
+    def __init__(
+        self,
+        access_token: str,
+        timeout: int = 20,
+        retry_attempts: int = 3,
+        retry_backoff: float = 0.5,
+    ) -> None:
         self.timeout = timeout
         self.session = requests.Session()
         self.session.headers.update(
             {"Accept": "application/json", "Authorization": f"Bearer {access_token}"}
         )
+        retry_policy = Retry(
+            total=retry_attempts,
+            connect=retry_attempts,
+            read=retry_attempts,
+            status=retry_attempts,
+            allowed_methods=frozenset({"GET"}),
+            status_forcelist=(429, 500, 502, 503, 504),
+            backoff_factor=retry_backoff,
+            respect_retry_after_header=True,
+            raise_on_status=False,
+        )
+        adapter = HTTPAdapter(max_retries=retry_policy, pool_connections=20, pool_maxsize=20)
+        self.session.mount("https://", adapter)
 
     def _get(self, path: str, params: dict[str, str]) -> Any:
         try:
@@ -27,9 +48,14 @@ class UpstoxClient:
                 f"{BASE_URL}{path}", params=params, timeout=self.timeout
             )
         except requests.Timeout as exc:
-            raise UpstoxError("Upstox timed out. Please retry.") from exc
+            raise UpstoxError(
+                "Upstox timed out after several attempts. Please retry shortly."
+            ) from exc
         except requests.RequestException as exc:
-            raise UpstoxError(f"Could not reach Upstox: {exc}") from exc
+            raise UpstoxError(
+                "Upstox temporarily closed the connection after several attempts. "
+                "Please retry shortly."
+            ) from exc
 
         if response.status_code in (401, 403):
             raise UpstoxError(
