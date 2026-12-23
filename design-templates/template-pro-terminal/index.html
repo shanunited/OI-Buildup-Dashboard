@@ -1,0 +1,184 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Quant Terminal Pro — Design Template</title>
+  <link rel="stylesheet" href="style.css">
+  <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
+</head>
+<body>
+  <div class="terminal-layout">
+    <!-- Sidebar -->
+    <aside class="terminal-sidebar">
+      <div class="brand-header">
+        <div class="brand-badge">OI</div>
+        <div>
+          <div class="brand-title">QUANT TERMINAL</div>
+          <div class="brand-subtitle">Template 1 · High Density</div>
+        </div>
+      </div>
+
+      <div class="control-group">
+        <label class="control-label" for="sel-instrument">Instrument</label>
+        <select id="sel-instrument" class="terminal-select">
+          <option value="NIFTY 50">NIFTY 50 (Index)</option>
+          <option value="BANK NIFTY">BANK NIFTY (Index)</option>
+          <option value="ALKEM">ALKEM (Stock F&O)</option>
+        </select>
+      </div>
+
+      <div class="control-group">
+        <label class="control-label" for="sel-expiry">Expiry</label>
+        <select id="sel-expiry" class="terminal-select">
+          <option value="2026-10-29">29-OCT-2026 (Weekly)</option>
+          <option value="2026-11-05">05-NOV-2026 (Weekly)</option>
+          <option value="2026-11-26">26-NOV-2026 (Monthly)</option>
+        </select>
+      </div>
+
+      <div class="control-group">
+        <label class="control-label" for="sel-range">Strike Range</label>
+        <select id="sel-range" class="terminal-select">
+          <option value="3">ATM ± 1 (3 strikes)</option>
+          <option value="5">ATM ± 2 (5 strikes)</option>
+          <option value="7" selected>ATM ± 3 (7 strikes)</option>
+        </select>
+      </div>
+
+      <div class="control-group">
+        <label class="control-label" for="sel-sampling">Chart Sampling</label>
+        <select id="sel-sampling" class="terminal-select">
+          <option value="5">5 Minutes</option>
+          <option value="15">15 Minutes</option>
+          <option value="30">30 Minutes</option>
+        </select>
+      </div>
+
+      <div class="control-group">
+        <label class="control-label" for="sel-refresh">Auto Refresh</label>
+        <select id="sel-refresh" class="terminal-select">
+          <option value="0">Off (Manual)</option>
+          <option value="60">1 Minute</option>
+          <option value="180">3 Minutes</option>
+          <option value="300">5 Minutes</option>
+        </select>
+      </div>
+
+      <button id="btn-capture" class="btn-primary" type="button">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>
+        Capture Live Data
+      </button>
+
+      <button id="btn-reload" class="btn-secondary" type="button">Reload Snapshot</button>
+
+      <div style="margin-top:auto; padding-top:16px; border-top:1px solid var(--border-subtle); font-size:11px; color:#64748b;">
+        <a href="../index.html" style="color:var(--blue-color); text-decoration:none; display:flex; align-items:center; gap:6px;">
+          ← Switch UI Templates
+        </a>
+      </div>
+    </aside>
+
+    <!-- Main Content -->
+    <main class="terminal-main">
+      <!-- Top Status -->
+      <header class="top-status-bar">
+        <div class="status-left">
+          <h1 id="disp-title" class="asset-title">NIFTY 50</h1>
+          <span id="disp-badge" class="asset-badge">INDEX</span>
+          <div class="live-indicator"><span class="live-dot"></span> LIVE IST</div>
+        </div>
+        <div style="font-size:11px; color:var(--text-muted); font-family:var(--font-mono);" id="disp-timestamp">
+          Updated 03:30 PM IST · 22 Oct 2026
+        </div>
+      </header>
+
+      <!-- Market Info Tiles (6 cards) -->
+      <section class="market-overview-grid" id="market-overview-grid"></section>
+
+      <!-- 6 Summary Metric Cards -->
+      <section class="metric-summary-grid" id="metric-summary-grid"></section>
+
+      <!-- 4 Important Strike Cards -->
+      <section class="important-strikes-grid" id="important-strikes-grid"></section>
+
+      <!-- Interpretation Banner -->
+      <section class="interpretation-banner" id="interpretation-banner"></section>
+
+      <!-- Futures State & Latest Daily Change Snapshot -->
+      <section class="futures-bar-grid">
+        <div class="futures-panel" id="futures-panel"></div>
+        <div class="snapshot-panel" id="snapshot-panel"></div>
+      </section>
+
+      <!-- View Navigation Tabs -->
+      <div class="view-tabs" id="view-tabs">
+        <button class="tab-btn active" data-view="all">All Charts (10)</button>
+        <button class="tab-btn" data-view="strike">Strike Bar Analytics (3)</button>
+        <button class="tab-btn" data-view="time">Time Series (4)</button>
+        <button class="tab-btn" data-view="strikes-time">Call/Put Strike Time Series (2)</button>
+        <button class="tab-btn" data-view="buildup">Dual-Axis Buildup (1)</button>
+      </div>
+
+      <!-- Charts Suite -->
+      <div id="charts-container">
+        <!-- 3 Strike Bar Charts -->
+        <section class="charts-grid-3" id="group-strike-charts">
+          <div class="chart-card" id="chart-oi-bar"></div>
+          <div class="chart-card" id="chart-change-oi-bar"></div>
+          <div class="chart-card" id="chart-ltp-scatter"></div>
+        </section>
+
+        <!-- 3 Futures Time Charts -->
+        <section class="charts-grid-3" id="group-time-charts">
+          <div class="chart-card" id="chart-spot-time"></div>
+          <div class="chart-card" id="chart-futures-price-time"></div>
+          <div class="chart-card" id="chart-futures-oi-time"></div>
+        </section>
+
+        <!-- Futures Daily Change OI -->
+        <section class="charts-grid-1" id="group-futures-change">
+          <div class="chart-card" id="chart-futures-daily-change"></div>
+        </section>
+
+        <!-- Call & Put Strike Daily Change OI Time Charts -->
+        <section class="charts-grid-2" id="group-call-put-time">
+          <div class="chart-card" id="chart-call-daily-change-time"></div>
+          <div class="chart-card" id="chart-put-daily-change-time"></div>
+        </section>
+
+        <!-- Dual-Axis Futures Price & OI Buildup Chart -->
+        <section class="charts-grid-1" id="group-buildup-chart">
+          <div class="chart-card" id="chart-buildup-dual-axis"></div>
+        </section>
+      </div>
+
+      <!-- Option Chain Table -->
+      <section class="option-table-card">
+        <div class="table-header-kicker">
+          <span id="table-title">7 STRIKES OPTION DATA</span>
+          <span style="font-size:10px; color:#64748b;">Daily Change OI measured from Previous Close</span>
+        </div>
+        <div class="table-responsive">
+          <table class="terminal-option-chain">
+            <thead>
+              <tr>
+                <th class="call-col">CALL OI</th>
+                <th class="call-col">CALL DAY CHG OI</th>
+                <th class="call-col">CALL LTP</th>
+                <th class="strike-col">STRIKE</th>
+                <th class="put-col">PUT LTP</th>
+                <th class="put-col">PUT DAY CHG OI</th>
+                <th class="put-col">PUT OI</th>
+              </tr>
+            </thead>
+            <tbody id="option-rows"></tbody>
+          </table>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <script type="module" src="app.js"></script>
+</body>
+</html>

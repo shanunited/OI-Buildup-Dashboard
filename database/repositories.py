@@ -18,36 +18,35 @@ class SnapshotRepository:
         statement = statement.on_conflict_do_update(
             index_elements=[Instrument.instrument_key],
             set_={key: value for key, value in values.items() if key != "instrument_key"},
-        ).returning(Instrument)
-        return self.session.execute(statement).scalar_one()
+        )
+        self.session.execute(statement)
+        return self.session.scalar(
+            select(Instrument).where(Instrument.instrument_key == values["instrument_key"])
+        )
 
     def add_futures_snapshot(self, **values: object) -> FuturesSnapshot:
         statement = insert(FuturesSnapshot).values(**values).on_conflict_do_nothing(
-            constraint="uq_futures_snapshot_time_instrument"
-        ).returning(FuturesSnapshot)
-        snapshot = self.session.execute(statement).scalar_one_or_none()
-        if snapshot is not None:
-            return snapshot
-        return self.session.execute(
+            index_elements=[FuturesSnapshot.timestamp, FuturesSnapshot.instrument_key]
+        )
+        self.session.execute(statement)
+        return self.session.scalar(
             select(FuturesSnapshot).where(
                 FuturesSnapshot.timestamp == values["timestamp"],
                 FuturesSnapshot.instrument_key == values["instrument_key"],
             )
-        ).scalar_one()
+        )
 
     def add_option_snapshot(self, **values: object) -> OptionSnapshot:
         statement = insert(OptionSnapshot).values(**values).on_conflict_do_nothing(
-            constraint="uq_option_snapshot_time_instrument"
-        ).returning(OptionSnapshot)
-        snapshot = self.session.execute(statement).scalar_one_or_none()
-        if snapshot is not None:
-            return snapshot
-        return self.session.execute(
+            index_elements=[OptionSnapshot.timestamp, OptionSnapshot.option_instrument_key]
+        )
+        self.session.execute(statement)
+        return self.session.scalar(
             select(OptionSnapshot).where(
                 OptionSnapshot.timestamp == values["timestamp"],
                 OptionSnapshot.option_instrument_key == values["option_instrument_key"],
             )
-        ).scalar_one()
+        )
 
     def snapshots_at(self, symbol: str, timestamp: datetime) -> tuple[FuturesSnapshot, list[OptionSnapshot]]:
         future = self.session.execute(

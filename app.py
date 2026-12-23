@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import hashlib
+import hmac
 import os
 from datetime import date
 from pathlib import Path
@@ -22,10 +24,12 @@ from services.historical_oi import (
     get_futures_daily_change_series,
     get_options_daily_change_series,
 )
-from services.instruments import INDEX_INSTRUMENTS, download_nse_instruments, fno_stocks, stock_label
-from services.market_session import now_ist
+from services.instruments import INDEX_INSTRUMENTS, download_derivative_instruments, download_nse_instruments, fno_stocks, stock_label
+from services.market_session import is_collection_session, now_ist
 from services.oi_analysis import select_around_atm, to_dataframe
 from services.option_chain import available_expiries
+from services.snapshot_collector import MarketSnapshotCollector
+from services.tracked_targets import add_tracked_target
 from utils.helpers import updated_at
 
 
@@ -36,10 +40,54 @@ css_path = Path(__file__).resolve().parent / "styles" / "dashboard.css"
 futures_css_path = Path(__file__).resolve().parent / "styles" / "futures.css"
 st.markdown(f"<style>{css_path.read_text(encoding='utf-8')}{futures_css_path.read_text(encoding='utf-8')}</style>", unsafe_allow_html=True)
 
+def _password_matches(password: str) -> bool:
+    salt = os.getenv("DASHBOARD_PASSWORD_SALT", "").strip()
+    expected_hash = os.getenv("DASHBOARD_PASSWORD_HASH", "").strip()
+    try:
+        derived_hash = hashlib.pbkdf2_hmac(
+            "sha256", password.encode("utf-8"), bytes.fromhex(salt), 600_000
+        ).hex()
+    except ValueError:
+        return False
+    return hmac.compare_digest(derived_hash, expected_hash)
+
+
+def require_login() -> None:
+    configured_username = os.getenv("DASHBOARD_USERNAME", "").strip()
+    if not configured_username or not os.getenv("DASHBOARD_PASSWORD_SALT") or not os.getenv("DASHBOARD_PASSWORD_HASH"):
+        st.error("Dashboard login is not configured. Set the DASHBOARD_* variables in .env.")
+        st.stop()
+    if st.session_state.get("dashboard_authenticated", False):
+        with st.sidebar:
+            if st.button("Log out", key="dashboard_logout", width="stretch"):
+                st.session_state["dashboard_authenticated"] = False
+                st.rerun()
+        return
+    st.title("OI Analytics")
+    st.caption("Sign in to access the dashboard.")
+    with st.form("dashboard_login", clear_on_submit=True):
+        username = st.text_input("Username", autocomplete="username")
+        password = st.text_input("Password", type="password", autocomplete="current-password")
+        submitted = st.form_submit_button("Sign in", type="primary", width="stretch")
+    if submitted:
+        if hmac.compare_digest(username, configured_username) and _password_matches(password):
+            st.session_state["dashboard_authenticated"] = True
+            st.rerun()
+        st.error("Invalid username or password.")
+    st.stop()
+
+
+require_login()
+
 
 @st.cache_data(ttl=6 * 60 * 60, show_spinner="Loading F&O instruments...")
 def cached_fno_stocks() -> list[dict[str, str]]:
     return fno_stocks(download_nse_instruments())
+
+
+@st.cache_data(ttl=6 * 60 * 60, show_spinner="Loading derivative instruments...")
+def cached_derivative_instruments() -> list[dict]:
+    return download_derivative_instruments()
 
 
 @st.cache_data(ttl=15 * 60, show_spinner=False)
@@ -63,6 +111,38 @@ token = os.getenv("UPSTOX_ACCESS_TOKEN", "").strip()
 if not token:
     st.error("UPSTOX_ACCESS_TOKEN is missing. Add it to .env and restart Streamlit.")
     st.stop()
+
+
+def refresh_selected_data(instrument_type: str, name: str) -> None:
+    """Capture one live snapshot for the current selection during market hours."""
+    moment = now_ist()
+    if not is_collection_session(moment):
+        st.session_state["refresh_error"] = (
+            "Live capture is available only on weekdays from 09:15 to 15:30 IST. "
+            "The background collector will resume at the next market open."
+        )
+        return
+    kind = "index" if instrument_type == "Index" else "stock"
+    try:
+        with st.spinner(f"Capturing live data for {name}..."):
+            add_tracked_target(kind, name)
+            client = UpstoxClient(token)
+            instruments = cached_derivative_instruments()
+            collector = MarketSnapshotCollector(client, instruments, interval_minutes=5)
+            result = (
+                collector.collect_index(name, moment)
+                if kind == "index"
+                else collector.collect_symbol(name, moment)
+            )
+        cached_futures_daily_change.clear()
+        cached_options_daily_change.clear()
+        st.session_state["refresh_notice"] = (
+            f"Captured {result.symbol}: {result.futures_rows} futures and "
+            f"{result.option_rows} option records. The collector will refresh it every 5 minutes."
+        )
+    except Exception as exc:
+        st.session_state["refresh_error"] = f"Could not capture {name}: {exc}"
+
 
 with st.sidebar:
     render_brand()
@@ -92,9 +172,24 @@ with st.sidebar:
     sampling_minutes = CHART_SAMPLING[sampling_label]
     refresh_label = st.selectbox("Auto Refresh", list(REFRESH_RATES), index=0)
     refresh_seconds = REFRESH_RATES[refresh_label]
-    if st.button("Refresh Data", type="primary", width="stretch", key="sidebar_refresh"):
+    market_is_open = is_collection_session(now_ist())
+    if st.button(
+        "Capture live data", type="primary", width="stretch", key="sidebar_refresh",
+        disabled=not market_is_open,
+    ):
+        refresh_selected_data(instrument_type, instrument_name)
+        st.rerun()
+    if not market_is_open:
+        st.caption("Market closed. Live capture resumes at 09:15 IST on the next weekday.")
+    if st.button("Reload dashboard", width="stretch", key="sidebar_reload"):
         st.rerun()
     render_footer()
+
+
+if notice := st.session_state.pop("refresh_notice", None):
+    st.success(notice)
+if error := st.session_state.pop("refresh_error", None):
+    st.error(error)
 
 
 def _has_daily_change(points: list) -> bool:
@@ -124,7 +219,11 @@ def render_terminal() -> None:
     with top_left:
         render_header(full_name, timestamp)
     with top_right:
-        if st.button("Refresh", width="stretch", key="header_refresh"):
+        if st.button(
+            "Capture now", width="stretch", key="header_refresh",
+            disabled=not is_collection_session(now_ist()),
+        ):
+            refresh_selected_data(instrument_type, instrument_name)
             st.rerun()
 
     render_market_cards(instrument_name, full_name, spot, atm, expiry, expiry_kind, interval, timestamp)

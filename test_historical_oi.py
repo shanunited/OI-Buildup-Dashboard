@@ -1,4 +1,4 @@
-"""Real PostgreSQL verification for 5m/15m rolling OI calculations."""
+"""PostgreSQL verification for 5m/15m rolling OI calculations."""
 
 from __future__ import annotations
 
@@ -10,7 +10,7 @@ from zoneinfo import ZoneInfo
 from sqlalchemy import delete
 
 from database.connection import session_scope
-from database.models import FuturesSnapshot, OptionSnapshot
+from database.models import DailyClosingOI, FuturesSnapshot, OptionSnapshot
 from database.repositories import SnapshotRepository
 from components.futures_chart import futures_history_chart
 from components.futures_time_charts import futures_oi_time_chart, futures_price_time_chart, spot_price_time_chart
@@ -34,10 +34,13 @@ def main() -> int:
     futures_price = [5290, 5294, 5297, 5302]
     futures_oi = [100000, 102000, 104000, 106000]
     futures_daily_change_oi = [500, 1200, 1800, 2800]
+    official_daily_changes = [1000, 3000, 5000, 7000]
     call_daily_change_oi = [1500, 2200, 3400, 2800]
     put_daily_change_oi = [-100, -200, -150, 50]
 
     with session_scope() as session:
+        session.add(DailyClosingOI(instrument_key=future_key, trading_date=start.date() - timedelta(days=1),
+                                   oi=99000, source="UPSTOX_DAILY", fetched_at=start))
         repository = SnapshotRepository(session)
         for index in range(4):
             timestamp = start + timedelta(minutes=index * 5)
@@ -77,10 +80,10 @@ def main() -> int:
         assert call_series[Decimal("5300")][0].current_oi == 9100 and call_series[Decimal("5300")][0].previous_oi == 10000
         assert len(put_series[Decimal("5300")]) == 1 and put_series[Decimal("5300")][0].delta_oi == 4500
         assert put_series[Decimal("5300")][0].current_oi == 22500 and put_series[Decimal("5300")][0].previous_oi == 18000
-        assert [point.futures_daily_change_oi for point in futures_daily_series] == futures_daily_change_oi
+        assert [point.futures_daily_change_oi for point in futures_daily_series] == official_daily_changes
         assert [point.daily_change_oi for point in options_daily_series["CE"][Decimal("5300")]] == call_daily_change_oi
         assert [point.daily_change_oi for point in options_daily_series["PE"][Decimal("5300")]] == put_daily_change_oi
-        assert list(futures_daily_change_oi_time_chart(futures_daily_series).data[0].y) == futures_daily_change_oi
+        assert list(futures_daily_change_oi_time_chart(futures_daily_series).data[0].y) == official_daily_changes
         assert list(option_daily_change_oi_time_chart(options_daily_series["CE"], "CE", 5300).data[0].y) == call_daily_change_oi
         assert list(option_daily_change_oi_time_chart(options_daily_series["PE"], "PE", 5300).data[0].y) == put_daily_change_oi
         assert len(spot_price_time_chart(futures_daily_series).data[0].y) == 4
@@ -88,6 +91,7 @@ def main() -> int:
         assert list(futures_oi_time_chart(futures_daily_series).data[1].y) == futures_oi
         session.execute(delete(OptionSnapshot).where(OptionSnapshot.option_instrument_key.in_([call_key, put_key])))
         session.execute(delete(FuturesSnapshot).where(FuturesSnapshot.instrument_key == future_key))
+        session.execute(delete(DailyClosingOI).where(DailyClosingOI.instrument_key == future_key))
 
     print("Historical OI PostgreSQL test: PASS")
     print("Option 5m Change OI: -400")

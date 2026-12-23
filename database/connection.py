@@ -6,47 +6,28 @@ from contextlib import contextmanager
 from functools import lru_cache
 
 from dotenv import load_dotenv
-from sqlalchemy import Engine, URL, create_engine
+from sqlalchemy import Engine, create_engine
+from sqlalchemy.engine import make_url
 from sqlalchemy.orm import Session, sessionmaker
 
 
 class DatabaseConfigurationError(RuntimeError):
-    """Raised when PostgreSQL has not been configured."""
+    """Raised when PostgreSQL connection settings are missing or invalid."""
 
 
 @lru_cache(maxsize=1)
-def get_database_url() -> str | URL:
+def get_database_url() -> str:
     load_dotenv()
-    split_values = {
-        key: os.getenv(key, "").strip()
-        for key in ("DB_HOST", "DB_PORT", "DB_NAME", "DB_USER", "DB_PASSWORD")
-    }
-    if all(split_values.values()):
-        try:
-            port = int(split_values["DB_PORT"])
-        except ValueError as exc:
-            raise DatabaseConfigurationError("DB_PORT must be a number.") from exc
-        return URL.create(
-            drivername="postgresql+psycopg2",
-            username=split_values["DB_USER"],
-            password=split_values["DB_PASSWORD"],
-            host=split_values["DB_HOST"],
-            port=port,
-            database=split_values["DB_NAME"],
-        )
-
-    url = os.getenv("DATABASE_URL", "").strip()
-    if not url:
-        raise DatabaseConfigurationError(
-            "Database settings are missing. Configure either DATABASE_URL or all "
-            "of DB_HOST, DB_PORT, DB_NAME, DB_USER, and DB_PASSWORD in .env."
-        )
-    if not url.startswith("postgresql+psycopg2://"):
-        raise DatabaseConfigurationError(
-            "DATABASE_URL must use PostgreSQL with the psycopg2 driver "
-            "(postgresql+psycopg2://...)."
-        )
-    return url
+    database_url = os.getenv("DATABASE_URL", "").strip()
+    if not database_url:
+        raise DatabaseConfigurationError("DATABASE_URL must point to PostgreSQL.")
+    try:
+        parsed = make_url(database_url)
+    except Exception as exc:
+        raise DatabaseConfigurationError("DATABASE_URL is not a valid SQLAlchemy URL.") from exc
+    if parsed.drivername != "postgresql+psycopg2" or not parsed.database:
+        raise DatabaseConfigurationError("DATABASE_URL must use postgresql+psycopg2 and name a database.")
+    return database_url
 
 
 @lru_cache(maxsize=1)
@@ -54,17 +35,16 @@ def get_engine() -> Engine:
     return create_engine(
         get_database_url(),
         pool_pre_ping=True,
-        pool_size=5,
-        max_overflow=5,
         future=True,
     )
 
 
 def create_schema() -> None:
     from database.models import Base
-    from database.migrations import ensure_daily_change_columns
 
     Base.metadata.create_all(get_engine())
+    from database.migrations import ensure_daily_change_columns
+
     ensure_daily_change_columns()
 
 

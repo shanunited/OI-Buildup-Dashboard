@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>OI Buildup & Regime Focus — Design Template</title>
+  <link rel="stylesheet" href="style.css">
+  <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
+</head>
+<body>
+  <div class="buildup-shell">
+    <!-- Top Bar -->
+    <header class="buildup-top-bar">
+      <div style="display:flex; align-items:center; gap:14px;">
+        <span style="font-weight:800; font-size:15px; color:#fff;">BUILDUP MONITOR</span>
+        <span style="font-size:11px; color:#64748b;">Template 3 · Deep Regime Analytics</span>
+      </div>
+
+      <div style="display:flex; align-items:center; gap:12px;">
+        <div id="live-regime-pill" class="regime-pill long-buildup">
+          <span style="width:7px; height:7px; border-radius:50%; background:currentColor;"></span>
+          <span id="regime-text">LONG BUILDUP</span>
+        </div>
+
+        <select id="buildup-symbol" style="background:#111928; border:1px solid #2a394f; color:#fff; border-radius:6px; padding:6px 10px; font-size:12px;">
+          <option value="NIFTY 50">NIFTY 50</option>
+          <option value="BANK NIFTY">BANK NIFTY</option>
+          <option value="ALKEM">ALKEM</option>
+        </select>
+
+        <a href="../index.html" style="font-size:11px; color:var(--blue-color); text-decoration:none;">
+          ← Switch Templates
+        </a>
+      </div>
+    </header>
+
+    <!-- Split Screen Dashboard -->
+    <div class="split-dashboard">
+      <!-- Left Column: Strike Analytics & Option Battleground -->
+      <div class="column-pane">
+        <!-- 4 Buildup Matrix Cards -->
+        <div class="section-box">
+          <div class="section-box-header"><span>DERIVATIVES REGIME MATRIX</span></div>
+          <div class="regime-matrix-grid">
+            <div class="regime-box active" style="color:#10b981;">
+              <span>PRICE ↑ & OI ↑</span>
+              <strong>LONG BUILDUP</strong>
+              <small>Aggressive Buyers</small>
+            </div>
+            <div class="regime-box" style="color:#ef4444;">
+              <span>PRICE ↓ & OI ↑</span>
+              <strong>SHORT BUILDUP</strong>
+              <small>Aggressive Writers</small>
+            </div>
+            <div class="regime-box" style="color:#06b6d4;">
+              <span>PRICE ↑ & OI ↓</span>
+              <strong>SHORT COVERING</strong>
+              <small>Shorts Liquidating</small>
+            </div>
+            <div class="regime-box" style="color:#f5b942;">
+              <span>PRICE ↓ & OI ↓</span>
+              <strong>LONG UNWINDING</strong>
+              <small>Longs Closing</small>
+            </div>
+          </div>
+
+          <div class="mini-key-grid" id="mini-key-metrics"></div>
+        </div>
+
+        <!-- Strike Bar Charts -->
+        <div class="section-box" id="strike-oi-container"></div>
+        <div class="section-box" id="strike-change-oi-container"></div>
+        <div class="section-box" id="strike-ltp-container"></div>
+
+        <!-- Option Chain -->
+        <div class="section-box" style="padding:0; overflow:hidden;">
+          <div style="padding:10px 14px; background:#0b111e; border-bottom:1px solid #1f2d42; font-size:11px; font-weight:700; color:#cbd5e1;">
+            OPTION CHAIN WITH DELTAS
+          </div>
+          <div style="overflow-x:auto;">
+            <table style="width:100%; border-collapse:collapse; font-size:12px; text-align:right; font-family:var(--font-mono);">
+              <thead>
+                <tr style="background:#090e1a; color:#94a3b8; font-size:10px;">
+                  <th style="padding:8px; color:var(--call-color);">CALL OI</th>
+                  <th style="padding:8px; color:var(--call-color);">CALL CHG</th>
+                  <th style="padding:8px; color:var(--call-color);">CALL LTP</th>
+                  <th style="padding:8px; text-align:center; color:var(--blue-color);">STRIKE</th>
+                  <th style="padding:8px; color:var(--put-color);">PUT LTP</th>
+                  <th style="padding:8px; color:var(--put-color);">PUT CHG</th>
+                  <th style="padding:8px; color:var(--put-color);">PUT OI</th>
+                </tr>
+              </thead>
+              <tbody id="buildup-table-rows"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- Right Column: Regime Buildup Chart & Intraday Trajectories -->
+      <div class="column-pane">
+        <!-- Dual-Axis Buildup Chart -->
+        <div class="section-box" id="dual-axis-box"></div>
+
+        <!-- Futures Daily Change OI vs Time -->
+        <div class="section-box" id="futures-daily-change-box"></div>
+
+        <!-- Call & Put Multi-Strike Overlays -->
+        <div class="section-box" id="call-overlay-box"></div>
+        <div class="section-box" id="put-overlay-box"></div>
+
+        <!-- Spot & Futures Price Time Series -->
+        <div class="section-box" id="spot-time-box"></div>
+        <div class="section-box" id="futures-time-box"></div>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="app.js"></script>
+</body>
+</html>

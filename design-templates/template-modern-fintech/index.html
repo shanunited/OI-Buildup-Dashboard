@@ -1,0 +1,154 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Modern FinTech Glass — Design Template</title>
+  <link rel="stylesheet" href="style.css">
+  <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
+</head>
+<body>
+  <div class="fintech-layout">
+    <!-- Navbar -->
+    <header class="fintech-navbar">
+      <div class="nav-brand">
+        <div class="nav-logo">AGY</div>
+        <div>
+          <div class="nav-title">OPTIONS BUILDUP SUITE</div>
+          <div style="font-size:10px; color:#94a3b8;">Template 2 · FinTech Glass & Cards</div>
+        </div>
+      </div>
+
+      <div class="nav-controls">
+        <select id="fintech-symbol" class="pill-select">
+          <option value="NIFTY 50">NIFTY 50</option>
+          <option value="BANK NIFTY">BANK NIFTY</option>
+          <option value="ALKEM">ALKEM</option>
+        </select>
+
+        <select id="fintech-expiry" class="pill-select">
+          <option value="2026-10-29">29-OCT-2026 (Weekly)</option>
+          <option value="2026-11-05">05-NOV-2026</option>
+        </select>
+
+        <select id="fintech-range" class="pill-select">
+          <option value="7">7 Strikes (ATM ± 3)</option>
+          <option value="5">5 Strikes (ATM ± 2)</option>
+          <option value="3">3 Strikes (ATM ± 1)</option>
+        </select>
+
+        <select id="fintech-sampling" class="pill-select">
+          <option value="5">5 min sampling</option>
+          <option value="15">15 min</option>
+          <option value="30">30 min</option>
+        </select>
+
+        <button id="btn-live-capture" class="action-pill-btn" type="button">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="3"/></svg>
+          Capture Live
+        </button>
+
+        <a href="../index.html" style="font-size:11px; color:var(--blue-color); text-decoration:none; margin-left:6px;">
+          ← Switch Templates
+        </a>
+      </div>
+    </header>
+
+    <!-- Main Body -->
+    <main class="fintech-main">
+      <!-- Big Asset Banner -->
+      <section class="asset-banner">
+        <div class="banner-left">
+          <h1 id="hero-symbol" style="font-size:26px; font-weight:800; color:#fff;">NIFTY 50</h1>
+          <div id="hero-price" class="banner-price">₹24,862.40</div>
+          <div id="hero-change" class="banner-change" style="background:rgba(16, 185, 129, 0.15); color:#34d399;">+112.40 (+0.45%)</div>
+        </div>
+        <div style="font-size:11px; color:#94a3b8; font-family:var(--font-mono);" id="hero-updated">
+          Realtime Quotes · NSE Option Chain IST
+        </div>
+      </section>
+
+      <!-- Market Info 6 Grid -->
+      <section class="fintech-metrics-grid" id="market-overview-cards"></section>
+
+      <!-- 6 Metrics Summary -->
+      <section class="fintech-metrics-grid" id="summary-metrics-cards"></section>
+
+      <!-- 4 Key Strike Levels -->
+      <section class="key-levels-grid" id="key-levels-cards"></section>
+
+      <!-- Sentiment Callout Bar -->
+      <section class="sentiment-callout-bar" id="sentiment-callout"></section>
+
+      <!-- Section: Strike Visual Analytics -->
+      <div class="section-headline">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M8 12h8"/><path d="M12 8v8"/></svg>
+        Strike-by-Strike Analytics (Bar & LTP)
+      </div>
+      <section class="charts-row-3">
+        <div class="glass-card" id="card-oi-bar"></div>
+        <div class="glass-card" id="card-change-oi-bar"></div>
+        <div class="glass-card" id="card-ltp-scatter"></div>
+      </section>
+
+      <!-- Section: Intraday Futures & Volume Charts -->
+      <div class="section-headline">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
+        Futures & Spot Intraday Trend
+      </div>
+      <section class="charts-row-3">
+        <div class="glass-card" id="card-spot-time"></div>
+        <div class="glass-card" id="card-futures-price-time"></div>
+        <div class="glass-card" id="card-futures-oi-time"></div>
+      </section>
+
+      <!-- Section: Daily Change in OI & Strike Overlays -->
+      <div class="section-headline">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg>
+        Exchange Daily Change in OI vs Time
+      </div>
+      <section class="charts-row-1">
+        <div class="glass-card" id="card-futures-daily-change"></div>
+      </section>
+
+      <section class="charts-row-2">
+        <div class="glass-card" id="card-call-strikes-time"></div>
+        <div class="glass-card" id="card-put-strikes-time"></div>
+      </section>
+
+      <!-- Section: Dual-Axis Buildup Regime -->
+      <div class="section-headline">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><circle cx="12" cy="12" r="10"/><path d="M16 12l-4-4-4 4M12 16V8"/></svg>
+        Buildup Classification (Long / Short Buildup & Covering)
+      </div>
+      <section class="charts-row-1">
+        <div class="glass-card" id="card-dual-axis-buildup"></div>
+      </section>
+
+      <!-- Option Chain Table -->
+      <div class="section-headline">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/></svg>
+        Option Chain Matrix (ATM Highlighted)
+      </div>
+      <div class="chain-table-container">
+        <table class="fintech-chain-table">
+          <thead>
+            <tr>
+              <th style="color:var(--call-color);">CALL OI</th>
+              <th style="color:var(--call-color);">CALL DAY CHG OI</th>
+              <th style="color:var(--call-color);">CALL LTP</th>
+              <th style="text-align:center; color:var(--blue-color);">STRIKE</th>
+              <th style="color:var(--put-color);">PUT LTP</th>
+              <th style="color:var(--put-color);">PUT DAY CHG OI</th>
+              <th style="color:var(--put-color);">PUT OI</th>
+            </tr>
+          </thead>
+          <tbody id="fintech-table-rows"></tbody>
+        </table>
+      </div>
+    </main>
+  </div>
+
+  <script type="module" src="app.js"></script>
+</body>
+</html>

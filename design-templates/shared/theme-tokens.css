@@ -1,0 +1,102 @@
+/**
+ * Design Tokens & Shared CSS Variables
+ * OI Buildup Dashboard - Terminal & FinTech UI Suite
+ */
+
+:root {
+  /* Color Palette - Obsidian Dark Terminal */
+  --bg-primary: #080d17;
+  --bg-secondary: #0c1322;
+  --bg-surface: #111928;
+  --bg-surface-elevated: #152238;
+  --bg-surface-hover: #1b2b46;
+  --bg-input: #0e1626;
+
+  /* Accent & Directional Colors */
+  --call-color: #27d17f;
+  --call-color-glow: rgba(39, 209, 127, 0.25);
+  --call-bg-tint: rgba(39, 209, 127, 0.08);
+
+  --put-color: #ff5567;
+  --put-color-glow: rgba(255, 85, 103, 0.25);
+  --put-bg-tint: rgba(255, 85, 103, 0.08);
+
+  --atm-color: #f5b942;
+  --atm-color-glow: rgba(245, 185, 66, 0.3);
+  --atm-bg-tint: rgba(245, 185, 66, 0.12);
+
+  --blue-color: #58a6ff;
+  --blue-color-glow: rgba(88, 166, 255, 0.25);
+  --purple-color: #8b5cf6;
+  --purple-color-glow: rgba(139, 92, 246, 0.3);
+  --cyan-color: #22d3ee;
+  --orange-color: #fb923c;
+
+  /* Buildup Classification Colors */
+  --buildup-long: #10b981;
+  --buildup-short: #ef4444;
+  --buildup-covering: #06b6d4;
+  --buildup-unwinding: #f59e0b;
+
+  /* Neutral Text & Borders */
+  --text-main: #f1f5f9;
+  --text-primary: #e2e8f0;
+  --text-muted: #94a3b8;
+  --text-faint: #64748b;
+  --border-subtle: #1e293b;
+  --border-medium: #2a394f;
+  --border-bright: #3b506e;
+
+  /* Chart & Grid Specifics */
+  --chart-grid: #1e293b;
+  --chart-zero-line: #475569;
+  --chart-volume-bar: rgba(148, 163, 184, 0.22);
+  --chart-crosshair: #94a3b8;
+
+  /* Typography */
+  --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  --font-mono: 'JetBrains Mono', 'SF Mono', 'Fira Code', Menlo, monospace;
+
+  /* Layout Constants */
+  --sidebar-width: 270px;
+  --header-height: 58px;
+  --border-radius-sm: 6px;
+  --border-radius-md: 10px;
+  --border-radius-lg: 14px;
+  --transition-fast: 150ms cubic-bezier(0.4, 0, 0.2, 1);
+  --transition-normal: 250ms cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+/* Base reset for templates */
+*, *::before, *::after {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+body {
+  background-color: var(--bg-primary);
+  color: var(--text-primary);
+  font-family: var(--font-sans);
+  font-size: 13px;
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  overflow-x: hidden;
+}
+
+/* Custom scrollbars */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-track {
+  background: var(--bg-secondary);
+}
+::-webkit-scrollbar-thumb {
+  background: var(--border-medium);
+  border-radius: 4px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: var(--border-bright);
+}

@@ -1,0 +1,425 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>OI Dashboard — Design Templates & Chart Suite</title>
+  <link rel="stylesheet" href="shared/theme-tokens.css">
+  <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
+  <style>
+    body {
+      background: radial-gradient(circle at 50% 0%, #111b2e 0%, #080d17 100%);
+      padding: 32px 24px;
+      color: #e2e8f0;
+      min-height: 100vh;
+    }
+    .hub-container {
+      max-width: 1300px;
+      margin: 0 auto;
+    }
+    .hub-header {
+      text-align: center;
+      margin-bottom: 36px;
+    }
+    .hub-badge {
+      display: inline-block;
+      background: rgba(124, 58, 237, 0.2);
+      border: 1px solid #7c3aed;
+      color: #c4b5fd;
+      font-size: 11px;
+      font-weight: 700;
+      padding: 4px 12px;
+      border-radius: 20px;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      margin-bottom: 12px;
+    }
+    .hub-title {
+      font-size: 32px;
+      font-weight: 800;
+      color: #fff;
+      letter-spacing: -0.02em;
+      margin-bottom: 8px;
+    }
+    .hub-subtitle {
+      font-size: 15px;
+      color: #94a3b8;
+      max-width: 720px;
+      margin: 0 auto;
+      line-height: 1.6;
+    }
+    .templates-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 24px;
+      margin-bottom: 40px;
+    }
+    .template-card {
+      background: #0d1525;
+      border: 1px solid #1e293b;
+      border-radius: 12px;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      transition: all 0.25s ease;
+      box-shadow: 0 10px 25px rgba(0, 0, 0, 0.4);
+    }
+    .template-card:hover {
+      transform: translateY(-4px);
+      border-color: #3b82f6;
+      box-shadow: 0 16px 36px rgba(0, 0, 0, 0.6);
+    }
+    .preview-box {
+      height: 170px;
+      background: #090e1a;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      border-bottom: 1px solid #1e293b;
+      position: relative;
+      overflow: hidden;
+    }
+    .preview-mock-ui {
+      width: 90%;
+      height: 85%;
+      border-radius: 6px;
+      border: 1px solid #2a394f;
+      background: #0c1424;
+      padding: 8px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .mock-row {
+      display: flex;
+      gap: 4px;
+      height: 14px;
+    }
+    .mock-box {
+      background: #1e293b;
+      border-radius: 3px;
+      flex: 1;
+    }
+    .mock-chart {
+      flex: 1;
+      background: #111a2d;
+      border-radius: 4px;
+      position: relative;
+    }
+    .template-body {
+      padding: 20px;
+      display: flex;
+      flex-direction: column;
+      flex: 1;
+    }
+    .template-num {
+      font-size: 11px;
+      font-weight: 800;
+      color: #38bdf8;
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+      margin-bottom: 4px;
+    }
+    .template-name {
+      font-size: 18px;
+      font-weight: 700;
+      color: #fff;
+      margin-bottom: 8px;
+    }
+    .template-desc {
+      font-size: 12px;
+      color: #94a3b8;
+      line-height: 1.5;
+      margin-bottom: 16px;
+      flex: 1;
+    }
+    .features-list {
+      list-style: none;
+      padding: 0;
+      margin: 0 0 20px 0;
+      font-size: 11px;
+      color: #cbd5e1;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .features-list li {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .features-list li::before {
+      content: '✓';
+      color: #10b981;
+      font-weight: 800;
+    }
+    .btn-launch {
+      display: block;
+      text-align: center;
+      background: #7c3aed;
+      color: #fff;
+      text-decoration: none;
+      font-weight: 700;
+      font-size: 13px;
+      padding: 10px;
+      border-radius: 8px;
+      transition: background 0.2s;
+    }
+    .btn-launch:hover {
+      background: #6d28d9;
+    }
+    .features-comparison-panel {
+      background: #0d1525;
+      border: 1px solid #1e293b;
+      border-radius: 12px;
+      padding: 24px;
+    }
+    .comp-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 12px;
+      margin-top: 14px;
+    }
+    .comp-table th, .comp-table td {
+      padding: 10px 14px;
+      text-align: left;
+      border-bottom: 1px solid #1e293b;
+    }
+    .comp-table th {
+      background: #090e1a;
+      color: #94a3b8;
+      font-weight: 700;
+      font-size: 11px;
+      text-transform: uppercase;
+    }
+    .comp-table td {
+      color: #e2e8f0;
+    }
+    .check-yes {
+      color: #10b981;
+      font-weight: 800;
+    }
+    @media (max-width: 960px) {
+      .templates-grid { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <div class="hub-container">
+    <header class="hub-header">
+      <div class="hub-badge">Design Template Hub</div>
+      <h1 class="hub-title">OI Buildup Dashboard UI Templates</h1>
+      <p class="hub-subtitle">
+        100% of the charts, key metrics, futures analysis, and strike statistics from Streamlit copied into standalone, ultra-responsive web design templates. Zero external charting dependencies with instant ResizeObserver reactivity.
+      </p>
+    </header>
+
+    <div class="templates-grid">
+      <!-- Template 1 -->
+      <div class="template-card">
+        <div class="preview-box">
+          <div class="preview-mock-ui">
+            <div class="mock-row">
+              <div class="mock-box" style="background:#7c3aed; width:20px; flex:none;"></div>
+              <div class="mock-box" style="flex:2;"></div>
+              <div class="mock-box" style="background:#10b981;"></div>
+            </div>
+            <div class="mock-row" style="height:22px;">
+              <div class="mock-box" style="background:#15803d;"></div>
+              <div class="mock-box" style="background:#b91c1c;"></div>
+              <div class="mock-box" style="background:#1e40af;"></div>
+              <div class="mock-box" style="background:#d97706;"></div>
+            </div>
+            <div class="mock-chart">
+              <svg width="100%" height="100%" viewBox="0 0 200 60"><polyline points="0,50 30,40 60,45 90,20 120,25 150,10 180,15 200,5" fill="none" stroke="#58a6ff" stroke-width="2"/><polyline points="0,55 30,50 60,35 90,30 120,38 150,20 180,22 200,12" fill="none" stroke="#27d17f" stroke-width="1.5"/></svg>
+            </div>
+          </div>
+        </div>
+        <div class="template-body">
+          <div class="template-num">Template 01</div>
+          <h2 class="template-name">Quant Terminal Pro</h2>
+          <p class="template-desc">
+            Ultra-dense Bloomberg/TradingView dark terminal with collapsible controls, live market tickers, 6x metric grid, 4x key strikes, view tabs, and 10 responsive charts.
+          </p>
+          <ul class="features-list">
+            <li>Fixed left control sidebar & live IST header</li>
+            <li>Tabbed Chart View (All, Strike Bars, Time Series)</li>
+            <li>Dual-axis Futures Price & OI regime markers</li>
+            <li>Dense Option Chain with ATM highlighted row</li>
+          </ul>
+          <a href="template-pro-terminal/index.html" class="btn-launch">Open Quant Terminal →</a>
+        </div>
+      </div>
+
+      <!-- Template 2 -->
+      <div class="template-card">
+        <div class="preview-box">
+          <div class="preview-mock-ui" style="background:radial-gradient(#152238, #0c1424);">
+            <div class="mock-row">
+              <div class="mock-box" style="border-radius:10px; background:#4f46e5;"></div>
+              <div class="mock-box" style="border-radius:10px;"></div>
+              <div class="mock-box" style="border-radius:10px;"></div>
+            </div>
+            <div class="mock-row" style="height:26px;">
+              <div class="mock-box" style="border:1px solid #27d17f;"></div>
+              <div class="mock-box" style="border:1px solid #ff5567;"></div>
+              <div class="mock-box" style="border:1px solid #58a6ff;"></div>
+            </div>
+            <div class="mock-chart" style="border:1px solid rgba(255,255,255,0.08); border-radius:8px;">
+              <svg width="100%" height="100%" viewBox="0 0 200 60"><line x1="100" y1="0" x2="100" y2="60" stroke="#f5b942" stroke-dasharray="2 2"/><rect x="40" y="20" width="12" height="40" fill="#27d17f"/><rect x="54" y="10" width="12" height="50" fill="#ff5567"/><rect x="120" y="25" width="12" height="35" fill="#27d17f"/><rect x="134" y="15" width="12" height="45" fill="#ff5567"/></svg>
+            </div>
+          </div>
+        </div>
+        <div class="template-body">
+          <div class="template-num">Template 02</div>
+          <h2 class="template-name">Modern FinTech Glass</h2>
+          <p class="template-desc">
+            Sleek glassmorphism navigation bar, glowing card accents, high-contrast typography, and fluid multi-breakpoint grid optimized for widescreen monitors.
+          </p>
+          <ul class="features-list">
+            <li>Top glassmorphic sticky navigation bar</li>
+            <li>Hero quote banner with live price and % deltas</li>
+            <li>Floating strike analysis cards with glow borders</li>
+            <li>Clean tabular option matrix with smooth hover states</li>
+          </ul>
+          <a href="template-modern-fintech/index.html" class="btn-launch" style="background:#3b82f6;">Open Modern FinTech →</a>
+        </div>
+      </div>
+
+      <!-- Template 3 -->
+      <div class="template-card">
+        <div class="preview-box">
+          <div class="preview-mock-ui" style="display:grid; grid-template-columns:1fr 1fr; gap:4px;">
+            <div class="mock-chart" style="background:#0f172a; padding:4px;">
+              <div style="font-size:8px; color:#10b981; font-weight:bold;">LONG BUILDUP</div>
+              <svg width="100%" height="45" viewBox="0 0 90 45"><polyline points="0,40 30,30 60,20 90,5" fill="none" stroke="#10b981" stroke-width="2"/></svg>
+            </div>
+            <div class="mock-chart" style="background:#0f172a; padding:4px;">
+              <div style="font-size:8px; color:#38bdf8; font-weight:bold;">PCR: 1.18</div>
+              <svg width="100%" height="45" viewBox="0 0 90 45"><line x1="0" y1="22" x2="90" y2="22" stroke="#64748b"/><polyline points="0,35 30,15 60,28 90,8" fill="none" stroke="#f5b942" stroke-width="2"/></svg>
+            </div>
+          </div>
+        </div>
+        <div class="template-body">
+          <div class="template-num">Template 03</div>
+          <h2 class="template-name">Buildup & Regime Focus</h2>
+          <p class="template-desc">
+            Derivatives trader split-screen cockpit focusing on Long Buildup, Short Buildup, Short Covering, and Long Unwinding classifications alongside strike shifts.
+          </p>
+          <ul class="features-list">
+            <li>Prominent 4-quadrant derivatives regime matrix</li>
+            <li>Split cockpit: Left (Strike battle) vs Right (Dual-axis futures)</li>
+            <li>Intraday trajectory trackers with volume secondary axis</li>
+            <li>Instant regime state badge in top header</li>
+          </ul>
+          <a href="template-buildup-focus/index.html" class="btn-launch" style="background:#10b981;">Open Buildup Focus →</a>
+        </div>
+      </div>
+    </div>
+
+    <!-- Analytics & Chart Translation Audit Table -->
+    <section class="features-comparison-panel">
+      <h3 style="font-size:16px; font-weight:800; color:#fff; margin-bottom:4px;">Streamlit Component Parity Audit</h3>
+      <p style="font-size:12px; color:#94a3b8; margin-bottom:14px;">Every single chart and analytic present in Streamlit components has been mapped into our responsive templates.</p>
+
+      <table class="comp-table">
+        <thead>
+          <tr>
+            <th>Streamlit Original Component</th>
+            <th>Type</th>
+            <th>Template 1 (Quant Terminal)</th>
+            <th>Template 2 (Modern FinTech)</th>
+            <th>Template 3 (Buildup Focus)</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><code>components/charts.py: change_oi_chart</code></td>
+            <td>Grouped Bar</td>
+            <td class="check-yes">✓ Included (ATM line + 0 line)</td>
+            <td class="check-yes">✓ Included (ATM line + 0 line)</td>
+            <td class="check-yes">✓ Included (ATM line + 0 line)</td>
+          </tr>
+          <tr>
+            <td><code>components/charts.py: oi_chart</code></td>
+            <td>Grouped Bar</td>
+            <td class="check-yes">✓ Included (Call/Put OI)</td>
+            <td class="check-yes">✓ Included (Call/Put OI)</td>
+            <td class="check-yes">✓ Included (Call/Put OI)</td>
+          </tr>
+          <tr>
+            <td><code>components/charts.py: price_chart</code></td>
+            <td>Line / Scatter</td>
+            <td class="check-yes">✓ Included (Call/Put LTP)</td>
+            <td class="check-yes">✓ Included (Call/Put LTP)</td>
+            <td class="check-yes">✓ Included (Call/Put LTP)</td>
+          </tr>
+          <tr>
+            <td><code>components/futures_time_charts.py: spot_price_time_chart</code></td>
+            <td>Time Series + Volume</td>
+            <td class="check-yes">✓ Included (Secondary Y Volume)</td>
+            <td class="check-yes">✓ Included (Secondary Y Volume)</td>
+            <td class="check-yes">✓ Included (Secondary Y Volume)</td>
+          </tr>
+          <tr>
+            <td><code>components/futures_time_charts.py: futures_price_time_chart</code></td>
+            <td>Time Series + Volume</td>
+            <td class="check-yes">✓ Included (Premium & Vol Tooltips)</td>
+            <td class="check-yes">✓ Included (Premium & Vol Tooltips)</td>
+            <td class="check-yes">✓ Included (Premium & Vol Tooltips)</td>
+          </tr>
+          <tr>
+            <td><code>components/futures_time_charts.py: futures_oi_time_chart</code></td>
+            <td>Time Series + Volume</td>
+            <td class="check-yes">✓ Included (OI Line + Volume)</td>
+            <td class="check-yes">✓ Included (OI Line + Volume)</td>
+            <td class="check-yes">✓ Included (OI Line + Volume)</td>
+          </tr>
+          <tr>
+            <td><code>components/oi_time_charts.py: futures_daily_change_oi_time_chart</code></td>
+            <td>Time Series + Zero Line</td>
+            <td class="check-yes">✓ Included (Daily Chg + 0 Line)</td>
+            <td class="check-yes">✓ Included (Daily Chg + 0 Line)</td>
+            <td class="check-yes">✓ Included (Daily Chg + 0 Line)</td>
+          </tr>
+          <tr>
+            <td><code>components/oi_time_charts.py: option_daily_change_oi_time_chart</code></td>
+            <td>Multi-Strike Series</td>
+            <td class="check-yes">✓ Included (CE & PE with ATM bold)</td>
+            <td class="check-yes">✓ Included (CE & PE with ATM bold)</td>
+            <td class="check-yes">✓ Included (CE & PE with ATM bold)</td>
+          </tr>
+          <tr>
+            <td><code>components/futures_chart.py: futures_history_chart</code></td>
+            <td>Dual-Axis + Regime markers</td>
+            <td class="check-yes">✓ Included (Price + OI + Regimes)</td>
+            <td class="check-yes">✓ Included (Price + OI + Regimes)</td>
+            <td class="check-yes">✓ Included (Price + OI + Regimes)</td>
+          </tr>
+          <tr>
+            <td><code>components/metric_cards.py: render_summary</code></td>
+            <td>6 Metric Cards</td>
+            <td class="check-yes">✓ Total Call/Put OI, Chg, PCR</td>
+            <td class="check-yes">✓ Total Call/Put OI, Chg, PCR</td>
+            <td class="check-yes">✓ Total Call/Put OI, Chg, PCR</td>
+          </tr>
+          <tr>
+            <td><code>components/metric_cards.py: render_important_strikes</code></td>
+            <td>4 Key Strike Cards</td>
+            <td class="check-yes">✓ Max Call/Put OI & Additions</td>
+            <td class="check-yes">✓ Max Call/Put OI & Additions</td>
+            <td class="check-yes">✓ Max Call/Put OI & Additions</td>
+          </tr>
+          <tr>
+            <td><code>components/option_table.py: render_option_table</code></td>
+            <td>Option Chain Table</td>
+            <td class="check-yes">✓ Full 7-col table + ATM badge</td>
+            <td class="check-yes">✓ Full 7-col table + ATM badge</td>
+            <td class="check-yes">✓ Full 7-col table + ATM badge</td>
+          </tr>
+        </tbody>
+      </table>
+    </section>
+  </div>
+</body>
+</html>

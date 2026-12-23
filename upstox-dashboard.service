@@ -1,0 +1,17 @@
+[Unit]
+Description=Upstox OI dashboard API
+After=network-online.target upstox-collector.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=ubuntu
+Group=ubuntu
+WorkingDirectory=/opt/upstox-oi-dashboard
+Environment=PYTHONUNBUFFERED=1
+ExecStart=/opt/upstox-oi-dashboard/.venv/bin/python -m uvicorn api.server:app --host 0.0.0.0 --port 8501
+Restart=always
+RestartSec=10
+
+[Install]
+WantedBy=multi-user.target

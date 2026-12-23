@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from threading import Lock
+from time import monotonic, sleep
 from urllib.parse import quote
 from typing import Any
 
@@ -9,6 +11,7 @@ from urllib3.util.retry import Retry
 
 
 BASE_URL = "https://api.upstox.com"
+REQUEST_INTERVAL_SECONDS = 0.2
 
 
 class UpstoxError(RuntimeError):
@@ -24,6 +27,10 @@ class UpstoxClient:
         retry_backoff: float = 0.5,
     ) -> None:
         self.timeout = timeout
+        self._next_request_at = 0.0
+        self._request_lock = Lock()
+        self._option_contract_cache: dict[str, list[dict[str, Any]]] = {}
+        self._option_contract_cached_at: dict[str, float] = {}
         self.session = requests.Session()
         self.session.headers.update(
             {"Accept": "application/json", "Authorization": f"Bearer {access_token}"}
@@ -42,7 +49,16 @@ class UpstoxClient:
         adapter = HTTPAdapter(max_retries=retry_policy, pool_connections=20, pool_maxsize=20)
         self.session.mount("https://", adapter)
 
+    def _wait_for_request_slot(self) -> None:
+        """Keep collection traffic well below Upstox REST rate limits."""
+        with self._request_lock:
+            delay = self._next_request_at - monotonic()
+            if delay > 0:
+                sleep(delay)
+            self._next_request_at = monotonic() + REQUEST_INTERVAL_SECONDS
+
     def _get(self, path: str, params: dict[str, str]) -> Any:
+        self._wait_for_request_slot()
         try:
             response = self.session.get(
                 f"{BASE_URL}{path}", params=params, timeout=self.timeout
@@ -76,12 +92,17 @@ class UpstoxClient:
             raise UpstoxError(f"Upstox rejected the request: {detail}")
         return payload.get("data")
 
-    def option_contracts(self, underlying_key: str) -> list[dict[str, Any]]:
+    def option_contracts(self, underlying_key: str, *, force_refresh: bool = False) -> list[dict[str, Any]]:
+        cached = self._option_contract_cache.get(underlying_key)
+        if cached is not None and not force_refresh and monotonic() - self._option_contract_cached_at.get(underlying_key, 0) < 3600:
+            return cached
         data = self._get(
             "/v2/option/contract", {"instrument_key": underlying_key}
         )
         if not isinstance(data, list) or not data:
             raise UpstoxError("No option contracts are available for this instrument.")
+        self._option_contract_cache[underlying_key] = data
+        self._option_contract_cached_at[underlying_key] = monotonic()
         return data
 
     def option_chain(
@@ -119,13 +140,13 @@ class UpstoxClient:
             raise UpstoxError("The spot/LTP response was malformed.") from exc
 
     def full_quotes(self, instrument_keys: list[str]) -> dict[str, dict[str, Any]]:
-        """Return documented full quotes (LTP, OI and volume), up to 500 keys."""
+        """V3 includes previous_oi alongside current OI for live F&O change."""
         if not instrument_keys:
             return {}
         if len(instrument_keys) > 500:
             raise UpstoxError("A full-quote request cannot exceed 500 instruments.")
         data = self._get(
-            "/v2/market-quote/quotes",
+            "/v3/market-quote/quotes",
             {"instrument_key": ",".join(instrument_keys)},
         )
         if not isinstance(data, dict):

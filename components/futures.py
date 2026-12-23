@@ -25,7 +25,7 @@ def _number(value: int | None, *, signed: bool = False) -> str:
 def render_futures_summary(point: FuturesDailyChangePoint | None) -> None:
     if point is None:
         st.markdown(
-            '<section class="futures-summary empty"><div class="futures-kicker">FUTURES CURRENT STATE</div><strong>NO FUTURES SNAPSHOT</strong><small>Start <code>python collector.py</code> during market hours.</small></section>',
+            '<section class="futures-summary empty"><div class="futures-kicker">FUTURES CURRENT STATE</div><strong>NO FUTURES SNAPSHOT</strong><small>No stored data for this selection yet. Snapshots arrive every 5 minutes during market hours.</small></section>',
             unsafe_allow_html=True,
         )
         return

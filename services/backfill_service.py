@@ -13,10 +13,12 @@ from database.connection import session_scope
 from database.models import FuturesSnapshot, OptionSnapshot
 from database.repositories import SnapshotRepository
 from services.instruments import nearest_index_future, nearest_stock_future, resolve_index, resolve_stock
-from services.market_session import IST, MARKET_CLOSE, MARKET_OPEN, snapshot_bucket
+from services.market_session import CASH_MARKET_CLOSE, IST, MARKET_CLOSE, MARKET_OPEN, snapshot_bucket
 from services.oi_analysis import select_around_atm, to_dataframe
 from services.option_chain import available_expiries
+from services.oi_units import valid_lot_size
 from services.snapshot_collector import _daily_change_oi, _integer, _number
+from services.closing_oi import refresh_daily_closes, previous_daily_close
 
 
 LOG = logging.getLogger("collector.backfill")
@@ -35,17 +37,10 @@ def expected_snapshot_times(trading_date: date, until: datetime, interval_minute
     session_end = datetime.combine(trading_date, MARKET_CLOSE, tzinfo=IST)
     end = min(snapshot_bucket(until, interval_minutes), session_end)
     times = []
-    while current <= end:
+    while current < session_end and current <= end:
         times.append(current)
         current += timedelta(minutes=interval_minutes)
     return times
-
-
-def previous_weekday(trading_date: date) -> date:
-    candidate = trading_date - timedelta(days=1)
-    while candidate.weekday() >= 5:
-        candidate -= timedelta(days=1)
-    return candidate
 
 
 def get_missing_snapshot_times(symbol: str, trading_date: date, until: datetime, interval_minutes: int = 5) -> list[datetime]:
@@ -97,15 +92,27 @@ class BackfillService:
         self.instruments = instruments
         self.interval_minutes = interval_minutes
 
-    def backfill_symbol(self, symbol: str, until: datetime) -> BackfillResult:
+    def backfill_symbol(
+        self,
+        symbol: str,
+        until: datetime,
+        option_expiry: str | None = None,
+        strike_count: int = 5,
+    ) -> BackfillResult:
         underlying = resolve_stock(self.instruments, symbol)
         future = nearest_stock_future(self.instruments, symbol)
-        return self._backfill_underlying(underlying, future, until, "EQUITY")
+        return self._backfill_underlying(underlying, future, until, "EQUITY", option_expiry, strike_count)
 
-    def backfill_index(self, name: str, until: datetime) -> BackfillResult:
+    def backfill_index(
+        self,
+        name: str,
+        until: datetime,
+        option_expiry: str | None = None,
+        strike_count: int = 5,
+    ) -> BackfillResult:
         underlying = resolve_index(name)
         future = nearest_index_future(self.instruments, name)
-        return self._backfill_underlying(underlying, future, until, "INDEX")
+        return self._backfill_underlying(underlying, future, until, "INDEX", option_expiry, strike_count)
 
     def _backfill_underlying(
         self,
@@ -113,40 +120,80 @@ class BackfillService:
         future: dict[str, Any],
         until: datetime,
         instrument_type: str,
+        requested_expiry: str | None,
+        strike_count: int,
     ) -> BackfillResult:
+        if strike_count not in (3, 5, 7):
+            raise ValueError("strike_count must be 3, 5, or 7.")
         trading_date = until.astimezone(IST).date()
-        missing = get_missing_snapshot_times(underlying["symbol"], trading_date, until, self.interval_minutes)
-        if not missing:
-            return BackfillResult(underlying["symbol"], 0, 0, 0)
-
+        expected = expected_snapshot_times(trading_date, until, self.interval_minutes)
+        missing_futures = get_missing_snapshot_times(underlying["symbol"], trading_date, until, self.interval_minutes)
         future_key = str(future["instrument_key"])
-        try:
-            spot_candles = _candles_by_time(self.client.intraday_candles(underlying["instrument_key"], "minutes", self.interval_minutes))
-            futures_candles = _candles_by_time(self.client.intraday_candles(future_key, "minutes", self.interval_minutes))
-        except UpstoxError as exc:
-            raise UpstoxError(f"{underlying['symbol']} backfill candle fetch failed: {exc}") from exc
-
-        previous_future_close = self._previous_close_oi_from_upstox(future_key, trading_date)
+        future_lot_size = valid_lot_size(future.get("lot_size"))
         contracts = self.client.option_contracts(underlying["instrument_key"])
         expiries = available_expiries(contracts)
         if not expiries:
             raise UpstoxError(f"No current option expiry is available for {underlying['symbol']}.")
-        option_expiry = expiries[0]
+        option_expiry = requested_expiry or expiries[0]
+        if option_expiry not in expiries:
+            raise UpstoxError(f"Expiry {option_expiry} is not available for {underlying['symbol']}.")
         option_count = 0
         future_count = 0
 
         latest_spot = self.client.ltp(underlying["instrument_key"])
-        live_frame, atm = select_around_atm(to_dataframe(self.client.option_chain(underlying["instrument_key"], option_expiry)), latest_spot, 2)
+        live_frame, atm = select_around_atm(
+            to_dataframe(self.client.option_chain(underlying["instrument_key"], option_expiry)),
+            latest_spot,
+            strike_count // 2,
+        )
         selected_strikes = {Decimal(str(value)) for value in live_frame["strike_price"].tolist()}
         option_contracts = self._selected_option_contracts(contracts, option_expiry, selected_strikes)
-        option_candles = self._option_candles_with_baselines(option_contracts, trading_date)
+        option_keys = [str(contract["instrument_key"]) for contract in option_contracts]
+        with session_scope() as session:
+            existing_options = set(session.execute(
+                select(OptionSnapshot.option_instrument_key, OptionSnapshot.timestamp).where(
+                    OptionSnapshot.symbol == underlying["symbol"],
+                    OptionSnapshot.option_instrument_key.in_(option_keys),
+                    OptionSnapshot.timestamp >= expected[0],
+                    OptionSnapshot.timestamp <= expected[-1],
+                )
+            ).all()) if expected and option_keys else set()
+        missing_options = {
+            key: [timestamp for timestamp in expected if (key, timestamp) not in existing_options]
+            for key in option_keys
+        }
+        missing_slots = set(missing_futures)
+        missing_slots.update(timestamp for times in missing_options.values() for timestamp in times)
+        if not missing_slots:
+            return BackfillResult(underlying["symbol"], 0, 0, 0)
+
+        spot_candles: dict[datetime, list[Any]] = {}
+        futures_candles: dict[datetime, list[Any]] = {}
+        previous_future_close = None
+        if missing_futures:
+            try:
+                spot_candles = _candles_by_time(self.client.intraday_candles(underlying["instrument_key"], "minutes", self.interval_minutes))
+                futures_candles = _candles_by_time(self.client.intraday_candles(future_key, "minutes", self.interval_minutes))
+            except UpstoxError as exc:
+                raise UpstoxError(f"{underlying['symbol']} backfill candle fetch failed: {exc}") from exc
+            previous_future_close = self._previous_close_oi_from_upstox(future_key, trading_date)
+        option_candles = self._option_candles_with_baselines(
+            [contract for contract in option_contracts if missing_options[str(contract["instrument_key"])]],
+            trading_date,
+        )
 
         with session_scope() as session:
             repository = SnapshotRepository(session)
             repository.add_instrument(symbol=underlying["symbol"], name=underlying["name"], instrument_key=underlying["instrument_key"], exchange=underlying["exchange"], instrument_type=instrument_type)
-            repository.add_instrument(symbol=underlying["symbol"], name=str(future.get("name") or underlying["name"]), instrument_key=future_key, exchange=str(future.get("exchange") or underlying["exchange"]), instrument_type="FUT")
-            for timestamp in missing:
+            repository.add_instrument(symbol=underlying["symbol"], name=str(future.get("name") or underlying["name"]), instrument_key=future_key, exchange=str(future.get("exchange") or underlying["exchange"]), instrument_type="FUT", lot_size=future_lot_size)
+            for timestamp in missing_futures:
                 spot_candle = spot_candles.get(timestamp)
+                carried_spot = False
+                if spot_candle is None and timestamp.time() >= CASH_MARKET_CLOSE:
+                    earlier_spot_times = [spot_time for spot_time in spot_candles if spot_time <= timestamp]
+                    if earlier_spot_times:
+                        spot_candle = spot_candles[max(earlier_spot_times)]
+                        carried_spot = True
                 future_candle = futures_candles.get(timestamp)
                 spot_close = _candle_close(spot_candle) if spot_candle else None
                 if spot_candle is None or future_candle is None or spot_close is None:
@@ -157,8 +204,9 @@ class BackfillService:
                     symbol=underlying["symbol"],
                     instrument_key=future_key,
                     expiry=future["parsed_expiry"],
+                    lot_size=future_lot_size,
                     spot_price=spot_close,
-                    spot_volume=_candle_volume(spot_candle),
+                    spot_volume=None if carried_spot else _candle_volume(spot_candle),
                     futures_ltp=_candle_close(future_candle),
                     futures_oi=futures_oi,
                     futures_daily_change_oi=_daily_change_oi(futures_oi, previous_future_close),
@@ -166,13 +214,15 @@ class BackfillService:
                     data_source="BACKFILL",
                 )
                 future_count += 1
-                for contract in option_contracts:
-                    candle_data = option_candles.get(str(contract["instrument_key"]), {})
+            for contract in option_contracts:
+                key = str(contract["instrument_key"])
+                candle_data = option_candles.get(key, {})
+                for timestamp in missing_options[key]:
                     candle = candle_data.get("candles", {}).get(timestamp)
                     if candle is None:
                         continue
                     option_oi = _candle_oi(candle)
-                    repository.add_instrument(symbol=underlying["symbol"], name=f"{underlying['symbol']} {contract['strike_price']} {contract['option_type']}", instrument_key=str(contract["instrument_key"]), exchange=underlying["exchange"], instrument_type=contract["option_type"])
+                    repository.add_instrument(symbol=underlying["symbol"], name=f"{underlying['symbol']} {contract['strike_price']} {contract['option_type']}", instrument_key=str(contract["instrument_key"]), exchange=underlying["exchange"], instrument_type=contract["option_type"], lot_size=contract["lot_size"])
                     repository.add_option_snapshot(
                         timestamp=timestamp,
                         symbol=underlying["symbol"],
@@ -181,6 +231,7 @@ class BackfillService:
                         strike_price=Decimal(str(contract["strike_price"])),
                         option_type=contract["option_type"],
                         option_instrument_key=str(contract["instrument_key"]),
+                        lot_size=contract["lot_size"],
                         ltp=_candle_close(candle),
                         oi=option_oi,
                         daily_change_oi=_daily_change_oi(option_oi, candle_data.get("previous_close_oi")),
@@ -188,23 +239,15 @@ class BackfillService:
                         data_source="BACKFILL",
                     )
                     option_count += 1
-        LOG.info("Backfilled %s: missing=%d futures=%d options=%d", underlying["symbol"], len(missing), future_count, option_count)
-        return BackfillResult(underlying["symbol"], len(missing), future_count, option_count)
+        LOG.info("Backfilled %s: missing=%d futures=%d options=%d", underlying["symbol"], len(missing_slots), future_count, option_count)
+        return BackfillResult(underlying["symbol"], len(missing_slots), future_count, option_count)
 
     def _previous_close_oi_from_upstox(self, instrument_key: str, trading_date: date) -> int | None:
-        previous_date = previous_weekday(trading_date)
-        candles = self.client.historical_candles(
-            instrument_key,
-            previous_date.isoformat(),
-            previous_date.isoformat(),
-            "minutes",
-            self.interval_minutes,
-        )
-        valid = [candle for candle in candles if _candle_oi(candle) is not None]
-        if not valid:
-            return None
-        valid.sort(key=lambda candle: _candle_timestamp(candle) or datetime.min.replace(tzinfo=IST))
-        return _candle_oi(valid[-1])
+        with session_scope() as session:
+            refresh_daily_closes(session, self.client, instrument_key,
+                                 trading_date - timedelta(days=20), trading_date - timedelta(days=1))
+            previous = previous_daily_close(session, instrument_key, trading_date)
+            return previous.oi if previous else None
 
     def _selected_option_contracts(self, contracts: list[dict[str, Any]], expiry: str, selected_strikes: set[Decimal]) -> list[dict[str, Any]]:
         selected = []
@@ -221,6 +264,7 @@ class BackfillService:
                     "instrument_key": str(item["instrument_key"]),
                     "strike_price": strike,
                     "option_type": option_type,
+                    "lot_size": valid_lot_size(item.get("lot_size")),
                 })
         return selected
 

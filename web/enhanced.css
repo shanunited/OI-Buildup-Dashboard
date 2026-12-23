@@ -1,0 +1,70 @@
+/* Responsive analytics additions for the FastAPI dashboard. */
+.analytics-panel { background: linear-gradient(145deg, var(--panel2), var(--panel)); border: 1px solid var(--line); border-radius: 9px; padding: 13px 15px; margin-bottom: 10px; }
+.analytics-grid { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 8px; margin-top: 11px; }
+.analytics-metric { min-width: 0; border-left: 2px solid #465268; padding: 3px 0 3px 8px; }
+.analytics-metric.call { border-left-color: var(--call); }.analytics-metric.put { border-left-color: var(--put); }
+.analytics-metric span { display: block; color: var(--muted); font-size: .62rem; letter-spacing: .06em; text-transform: uppercase; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.analytics-metric b { display: block; margin-top: 4px; font-size: .91rem; font-variant-numeric: tabular-nums; overflow: hidden; text-overflow: ellipsis; }
+.chart-panel { position: relative; overflow: hidden; min-height: 292px; }
+.chart-panel .data-chart { min-height: 244px; height: 244px; touch-action: pan-y; }
+.chart-panel:has(.positioning-grid) { min-height: 292px; }
+.regime-note { border-top: 1px solid var(--line); margin-top: 6px; padding-top: 8px; display: flex; gap: 9px; align-items: baseline; font-size: .73rem; }
+.regime-note span { color: var(--muted); }
+.positioning-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 7px; padding-top: 10px; }
+.positioning-card { border: 1px solid #2d3b4e; background: #0d1523; border-radius: 7px; padding: 8px; min-width: 0; }
+.positioning-card.atm-position { border-color: #b68b1f; box-shadow: inset 2px 0 var(--atm); }
+.positioning-card b, .positioning-card span, .positioning-card small { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.positioning-card b { font-size: .74rem; }.positioning-card span { margin-top: 5px; font-size: .77rem; font-weight: 700; }.positioning-card small { color: var(--muted); margin-top: 4px; font-size: .67rem; }
+@media (max-width: 1400px) { .analytics-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+@media (max-width: 1050px) { .analytics-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }.chart-panel { min-height: 282px; } }
+@media (max-width: 650px) { .analytics-panel { padding: 12px; }.analytics-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }.chart-panel { min-height: 274px; padding: 10px; }.chart-panel .data-chart { min-height: 226px; height: 226px; }.regime-note { display: block; }.regime-note span { display: block; margin-top: 4px; }.positioning-grid { grid-template-columns: 1fr; }.chart-legend { gap: 4px 8px; }.legend-item { font-size: .61rem; } }
+@media (max-width: 390px) { .analytics-metric b { font-size: .83rem; } }
+
+.chart-help { color: var(--muted); font-size: .72rem; margin: 9px 2px 11px; }
+.chart-panel .chart-title { padding-right: 44px; min-height: 28px; display: flex; align-items: center; }
+.chart-expand { position: absolute; top: 7px; right: 7px; width: 36px; height: 36px; display: grid; place-items: center; padding: 8px; color: #b9c9df; background: #101a2b; border: 1px solid #344154; border-radius: 6px; z-index: 2; }
+.chart-expand:hover { color: #fff; background: #24344d; border-color: #58a6ff; }
+.chart-expand:focus-visible { outline: 2px solid #58a6ff; outline-offset: 2px; }
+.chart-panel .chart-expand svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.chart-fullscreen { position: fixed; inset: 0; margin: 0; width: 100%; max-width: none; height: 100vh; height: 100dvh; max-height: none; padding: 12px; border: 0; background: #080d17; color: #eef2ff; overflow: hidden; }
+.chart-fullscreen::backdrop { background: #080d17; }
+.chart-fullscreen .chart-panel.is-fullscreen { display: flex; flex-direction: column; width: 100%; height: 100%; min-height: 0; padding: 16px; }
+.chart-fullscreen .chart-title { flex: none; margin-bottom: 12px; }
+.chart-fullscreen .chart-canvas { flex: 1; height: auto; min-height: 0; }
+.chart-fullscreen .chart-panel .chart-empty { height: 100%; min-height: 0; }
+.chart-fullscreen .chart-panel > .chart-empty { flex: 1; height: auto; }
+.chart-fullscreen .regime-note { flex: none; }
+.chart-fullscreen .positioning-grid { overflow: auto; min-height: 0; align-content: start; }
+.chart-fullscreen-placeholder { min-width: 0; }
+@media (max-width: 650px) {
+  .chart-fullscreen { padding: max(6px, env(safe-area-inset-top)) max(6px, env(safe-area-inset-right)) max(6px, env(safe-area-inset-bottom)) max(6px, env(safe-area-inset-left)); }
+  .chart-fullscreen .chart-panel.is-fullscreen { padding: 10px; }
+  .chart-expand { width: 40px; height: 40px; top: 5px; right: 5px; }
+  .chart-panel .chart-title { min-height: 32px; }
+}
+.chart-panel { min-height: 340px; }
+.chart-canvas { width: 100%; height: 300px; min-width: 0; }
+.chart-panel .chart-empty { height: 300px; }
+.charts-grid.market-charts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.market-charts .chart-panel { min-height: 380px; }
+.market-charts .chart-canvas, .market-charts .chart-empty { height: 340px; }
+@media (max-width: 1250px) { .charts-grid.market-charts { grid-template-columns: 1fr; } }
+.archive-panel { margin-top: 12px; background: linear-gradient(145deg, var(--panel2), var(--panel)); border: 1px solid var(--line); border-radius: 9px; }
+.archive-panel summary { cursor: pointer; padding: 14px 16px; color: #eef2ff; font-size: .82rem; font-weight: 700; letter-spacing: .02em; }
+.archive-panel summary span { color: var(--muted); font-size: .73rem; font-weight: 400; margin-left: 9px; }
+.archive-panel[open] summary { border-bottom: 1px solid var(--line); }
+.archive-content { padding: 12px; }
+.archive-content .analytics-panel { background: #101929; }
+@media (max-width: 650px) {
+  .chart-help { line-height: 1.4; }
+  .chart-panel { min-height: 304px; }
+  .chart-canvas, .chart-panel .chart-empty { height: 266px; }
+  .archive-panel summary span { display: block; margin: 4px 0 0 17px; line-height: 1.35; }
+  .archive-content { padding: 8px; }
+  .market-charts .chart-panel { min-height: 314px; }
+  .market-charts .chart-canvas, .market-charts .chart-empty { height: 276px; }
+}
+
+.controls input[type="search"] { width: 100%; min-height: 42px; padding: 10px 11px; background: var(--panel); border: 1px solid #344154; border-radius: 7px; color: #eef2ff; }
+.controls input[type="search"]:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
+#stock-search-status { color: var(--muted); font-size: .72rem; }

@@ -1,0 +1,111 @@
+UPSTOX COLLECTOR - POLLING AND RATE STATISTICS
+Updated: 2026-10-27 (IST)
+
+CURRENT COLLECTION
+------------------
+Transport: REST HTTP GET requests. No WebSocket subscriptions.
+Reference universe: 213 stocks + 3 indexes = 216 underlying targets.
+The actual target count follows the instrument master and tracked targets.
+Scheduled session: Monday-Friday, 09:15-15:40 IST, every 5 minutes.
+This gives 78 scheduled cycles in a complete session, including both endpoints.
+
+Expiry #1 (nearest available option expiry): every 5 minutes for every target.
+Expiry #2 (second available option expiry): every 30 minutes per target.
+Expiry #3 (third available option expiry): every 40 minutes per target.
+These are the first three sorted available option expiry dates, not necessarily
+three monthly expiries. An unavailable second/third expiry is skipped.
+
+Each option-chain request returns the strikes and both CE/PE sides for ONE
+underlying and ONE expiry. There is no separate REST call for each option leg.
+The collector stores the returned option contracts, including raw OI, daily
+change in OI, price, volume, expiry and contract lot size.
+
+The later expiries rotate through target groups, anchored to the 09:15 session
+start. At 216 targets and a five-minute base interval:
+  - Expiry #2: six groups; 36 targets polled each cycle.
+  - Expiry #3: eight groups; 27 targets polled each cycle.
+If a scheduled run fails or is skipped, that target can have a longer data gap.
+The later-expiry schedule does not generate historical five-minute backfills.
+
+SPOT AND FUTURES QUOTE BATCHING
+------------------------------
+216 spot keys + 216 nearest-futures keys = 432 unique quote instrument keys.
+These fit in ONE full-quotes request per cycle (provider limit: 500 keys).
+Larger key sets are split into batches of at most 500.
+Later OPTION expiries do not add later FUTURES contracts to the quote batch.
+
+NOMINAL RECURRING REST REQUEST COUNTS
+-----------------------------------
+Assumes 216 valid targets, all three option expiries available, completed runs,
+and no retries, fallback requests, manual pulls or dashboard traffic.
+
+Request type                  Per 5m cycle   Per 30m*   Per full session
+Nearest-expiry option chain         216        1,296          16,848
+Second-expiry option chain           36          216           2,808
+Third-expiry option chain            27          162           2,106
+All option-chain requests           279        1,674          21,762
+Batched spot/futures quotes           1            6              78
+Total REST requests                280        1,680          21,840
+
+* Six scheduled five-minute cycles. These are schedule estimates, not measured
+rolling-window maxima: requests happen sequentially during each cycle, and
+network delays, retries or overlapping runs can change request timing.
+
+ADDITIONAL TRAFFIC NOT INCLUDED ABOVE
+------------------------------------
+- Option-contract metadata: normally one request per underlying after collector
+  startup, then cached in that client process (about 216 initial requests).
+- Prior-close historical-candle lookups when a usable DB baseline is missing;
+  baseline results are cached per futures contract/trading date in the process.
+- Fallback spot LTP requests if the batch response omits the spot quote.
+- Retries, interactive dashboard requests, manual capture/history pulls, and
+  another local/VM process using the same Upstox user account.
+- Public instrument-master downloads at collector startup (NSE and BSE).
+
+PUBLISHED PROVIDER LIMITS (CHECKED 2026-10-27)
+--------------------------------------------
+Upstox's "Other Standard APIs" table lists:
+  50 requests per second
+  500 requests per minute
+  2,000 requests per 30 minutes
+The documentation states limits are per API, per user.
+
+That general table does not explicitly name the option-chain and full-quotes
+routes. Treat it as a planning reference, not confirmation of their exact
+account-specific enforcement or a guaranteed safe request budget.
+
+Against a hypothetical 2,000/30m option-chain bucket, the nominal 1,674 requests
+would use 83.7%, leaving 326 requests (16.3%) before other traffic and retries.
+The six quote requests use a different API route; do not combine them with the
+option-chain count when comparing a genuinely per-API limit.
+
+The application spaces normal calls by 0.2 seconds per UpstoxClient instance
+(at most five normal call starts per second). This is not a shared account-wide
+limiter; other clients and transport retries can add request attempts.
+
+SNAPSHOT ROW VOLUME IS DIFFERENT FROM API REQUEST VOLUME
+-------------------------------------------------------
+Observed VM batch: 2026-10-27 15:40 IST.
+  216 distinct futures snapshots and 15,382 distinct option snapshots across
+  216 underlyings, before the later-expiry polling schedule was added.
+
+Using that option-chain size only as an estimate:
+  Nearest expiry: about 1.20 million option rows per full session.
+  Second + third expiries: about 350,000 additional rows per full session.
+  Combined: about 1.55 million option rows per full session.
+Later expiry chain sizes can differ; failures and duplicate timestamps also
+change actual inserted rows. These are capacity estimates, not measured totals.
+
+SOURCES AND IMPLEMENTATION
+--------------------------
+Official rate limits:
+https://upstox.com/developer/api-documentation/rate-limiting/
+Official full-quotes API / 500-key request limit:
+https://upstox.com/developer/api-documentation/get-full-market-quote/
+Official option-chain API:
+https://upstox.com/developer/api-documentation/get-pc-option-chain/
+
+collector.py: staggered expiry groups and scheduled collection.
+services/snapshot_collector.py: quote batching, expiry selection and writes.
+api/upstox_client.py: HTTP requests, process-local pacing, metadata cache/retries.
+services/market_session.py: collection window and schedule slots.

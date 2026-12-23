@@ -1,19 +1,23 @@
 from __future__ import annotations
 
+import logging
 from dataclasses import dataclass
-from datetime import date, datetime, timedelta, time
+from datetime import date, datetime, timedelta
 from decimal import Decimal
 from typing import Any
 
-from sqlalchemy import select
-
 from api.upstox_client import UpstoxClient, UpstoxError
 from database.connection import session_scope
-from database.models import FuturesSnapshot
 from database.repositories import SnapshotRepository
 from services.instruments import nearest_index_future, nearest_stock_future, resolve_index, resolve_stock
 from services.market_session import snapshot_bucket
 from services.option_chain import available_expiries
+from services.oi_units import valid_lot_size
+from services.closing_oi import fetch_daily_closes, previous_daily_close, refresh_daily_closes
+from services.live_oi import quote_oi_change, quote_session_date
+
+
+LOG = logging.getLogger("collector.snapshots")
 
 
 @dataclass(frozen=True)
@@ -47,52 +51,14 @@ def _daily_change_oi(current_oi: int | None, previous_close_oi: int | float | No
 
 
 def _previous_futures_close_oi(session, instrument_key: str, timestamp: datetime) -> int | None:
-    previous = session.scalar(
-        select(FuturesSnapshot)
-        .where(
-            FuturesSnapshot.instrument_key == instrument_key,
-            FuturesSnapshot.timestamp < timestamp.replace(hour=0, minute=0, second=0, microsecond=0),
-            FuturesSnapshot.futures_oi.is_not(None),
-        )
-        .order_by(FuturesSnapshot.timestamp.desc())
-        .limit(1)
-    )
-    if previous is None:
-        return None
-    local_time = previous.timestamp.astimezone(timestamp.tzinfo).time()
-    if local_time < time(15, 25):
-        return None
-    return previous.futures_oi
-
-
-def _previous_weekday(trading_date: date) -> date:
-    candidate = trading_date - timedelta(days=1)
-    while candidate.weekday() >= 5:
-        candidate -= timedelta(days=1)
-    return candidate
-
-
-def _candle_timestamp(candle: list[Any]) -> datetime | None:
-    try:
-        return datetime.fromisoformat(str(candle[0]))
-    except (IndexError, ValueError, TypeError):
-        return None
+    """Only a broker daily record is eligible as the prior closing baseline."""
+    previous = previous_daily_close(session, instrument_key, timestamp.astimezone(timestamp_tz()).date())
+    return previous.oi if previous else None
 
 
 def _historical_close_oi(client: UpstoxClient, instrument_key: str, trading_date: date, interval_minutes: int) -> int | None:
-    previous_date = _previous_weekday(trading_date)
-    candles = client.historical_candles(
-        instrument_key,
-        previous_date.isoformat(),
-        previous_date.isoformat(),
-        "minutes",
-        interval_minutes,
-    )
-    valid = [candle for candle in candles if len(candle) > 6 and _integer(candle[6]) is not None]
-    if not valid:
-        return None
-    valid.sort(key=lambda candle: _candle_timestamp(candle) or datetime.min.replace(tzinfo=timestamp_tz()))
-    return _integer(valid[-1][6])
+    records = fetch_daily_closes(client, instrument_key, trading_date - timedelta(days=20), trading_date - timedelta(days=1))
+    return records[-1]["oi"] if records else None
 
 
 def timestamp_tz():
@@ -108,11 +74,47 @@ class MarketSnapshotCollector:
         self.interval_minutes = interval_minutes
         self._previous_close_cache: dict[tuple[str, date], int | None] = {}
 
-    def collect_symbol(self, symbol: str, moment: datetime) -> CollectionResult:
+    def prefetch_quotes(self, symbols: list[str], indexes: list[str]) -> dict[str, dict[str, Any]]:
+        """Fetch spot and nearest-future quotes in as few requests as possible."""
+        instrument_keys: set[str] = set()
+        for symbol in symbols:
+            try:
+                underlying = resolve_stock(self.instruments, symbol)
+                future = nearest_stock_future(self.instruments, symbol)
+            except UpstoxError:
+                # The per-target collection path will report the resolution error.
+                continue
+            instrument_keys.update((underlying["instrument_key"], str(future["instrument_key"])))
+        for index in indexes:
+            try:
+                underlying = resolve_index(index)
+                future = nearest_index_future(self.instruments, index)
+            except UpstoxError:
+                continue
+            instrument_keys.update((underlying["instrument_key"], str(future["instrument_key"])))
+
+        ordered_keys = sorted(instrument_keys)
+        quotes: dict[str, dict[str, Any]] = {}
+        # Upstox accepts at most 500 instrument keys in a full-quotes request.
+        request_count = (len(ordered_keys) + 499) // 500
+        for start in range(0, len(ordered_keys), 500):
+            quotes.update(self.client.full_quotes(ordered_keys[start : start + 500]))
+        LOG.info("Prefetched spot/futures quotes: instruments=%d requests=%d", len(ordered_keys), request_count)
+        return quotes
+
+    def collect_symbol(
+        self,
+        symbol: str,
+        moment: datetime,
+        prefetched_quotes: dict[str, dict[str, Any]] | None = None,
+        additional_expiry_indices: tuple[int, ...] = (),
+    ) -> CollectionResult:
         underlying = resolve_stock(self.instruments, symbol)
         future = nearest_stock_future(self.instruments, symbol)
         try:
-            return self._collect_underlying(underlying, future, moment, "EQUITY")
+            return self._collect_underlying(
+                underlying, future, moment, "EQUITY", prefetched_quotes, additional_expiry_indices
+            )
         except Exception as exc:
             raise UpstoxError(
                 f"{underlying['symbol']} futures/options collection failed. "
@@ -121,11 +123,19 @@ class MarketSnapshotCollector:
                 f"Reason: {exc}"
             ) from exc
 
-    def collect_index(self, display_name: str, moment: datetime) -> CollectionResult:
+    def collect_index(
+        self,
+        display_name: str,
+        moment: datetime,
+        prefetched_quotes: dict[str, dict[str, Any]] | None = None,
+        additional_expiry_indices: tuple[int, ...] = (),
+    ) -> CollectionResult:
         underlying = resolve_index(display_name)
         future = nearest_index_future(self.instruments, display_name)
         try:
-            return self._collect_underlying(underlying, future, moment, "INDEX")
+            return self._collect_underlying(
+                underlying, future, moment, "INDEX", prefetched_quotes, additional_expiry_indices
+            )
         except Exception as exc:
             raise UpstoxError(
                 f"{underlying['symbol']} futures/options collection failed. "
@@ -140,43 +150,69 @@ class MarketSnapshotCollector:
         future: dict[str, Any],
         moment: datetime,
         instrument_type: str,
+        prefetched_quotes: dict[str, dict[str, Any]] | None = None,
+        additional_expiry_indices: tuple[int, ...] = (),
     ) -> CollectionResult:
         contracts = self.client.option_contracts(underlying["instrument_key"])
         expiries = available_expiries(contracts)
         if not expiries:
             raise UpstoxError(f"No current option expiry is available for {underlying['symbol']}.")
         option_expiry = expiries[0]
+        expiry_indexes = (0, *additional_expiry_indices)
+        selected_expiries = [(index, expiries[index]) for index in sorted(set(expiry_indexes)) if index < len(expiries)]
+        lot_sizes = {str(item.get("instrument_key")): valid_lot_size(item.get("lot_size")) for item in contracts}
+        future_lot_size = valid_lot_size(future.get("lot_size"))
         future_key = str(future["instrument_key"])
-        quotes = self.client.full_quotes([future_key, underlying["instrument_key"]])
+        if prefetched_quotes is None:
+            quotes = self.client.full_quotes([future_key, underlying["instrument_key"]])
+        else:
+            quotes = prefetched_quotes
         future_quote = quotes.get(future_key)
         if not future_quote:
             raise UpstoxError(f"No futures quote was returned for {underlying['symbol']}.")
         spot_quote = quotes.get(underlying["instrument_key"])
         spot = spot_quote.get("last_price") if spot_quote else self.client.ltp(underlying["instrument_key"])
-        chain = self.client.option_chain(underlying["instrument_key"], option_expiry)
+        chains = []
+        for index, expiry in selected_expiries:
+            try:
+                chains.append((expiry, self.client.option_chain(underlying["instrument_key"], expiry)))
+            except UpstoxError:
+                if index == 0:
+                    raise
+                LOG.exception("Additional option expiry fetch failed for %s expiry=%s", underlying["symbol"], expiry)
         timestamp = snapshot_bucket(moment, self.interval_minutes)
+
+        chain_keys = {str(option["instrument_key"]) for _, chain in chains for strike in chain
+                      for side in ("call_options", "put_options")
+                      if isinstance(option := strike.get(side), dict) and option.get("instrument_key")}
+        if any(not lot_sizes.get(key) for key in chain_keys):
+            contracts = self.client.option_contracts(underlying["instrument_key"], force_refresh=True)
+            lot_sizes = {str(item.get("instrument_key")): valid_lot_size(item.get("lot_size")) for item in contracts}
 
         option_count = 0
         with session_scope() as session:
             repository = SnapshotRepository(session)
-            futures_oi = _integer(future_quote.get("oi"))
-            futures_daily_change_oi = _daily_change_oi(futures_oi, self._previous_futures_close_oi(session, future_key, timestamp))
+            futures_oi, _, futures_daily_change_oi = quote_oi_change(future_quote)
+            if quote_session_date(future_quote) != timestamp.astimezone(timestamp_tz()).date():
+                LOG.warning("Futures OI quote is not from the capture session: key=%s quote_day=%s capture=%s", future_key, quote_session_date(future_quote), timestamp)
+                futures_oi = futures_daily_change_oi = None
             repository.add_instrument(symbol=underlying["symbol"], name=underlying["name"], instrument_key=underlying["instrument_key"], exchange=underlying["exchange"], instrument_type=instrument_type)
-            repository.add_instrument(symbol=underlying["symbol"], name=str(future.get("name") or underlying["name"]), instrument_key=future_key, exchange=str(future.get("exchange") or underlying["exchange"]), instrument_type="FUT")
-            repository.add_futures_snapshot(timestamp=timestamp, symbol=underlying["symbol"], instrument_key=future_key, expiry=future["parsed_expiry"], spot_price=Decimal(str(spot)), spot_volume=_integer(spot_quote.get("volume") if spot_quote else None), futures_ltp=_number(future_quote.get("last_price")), futures_oi=futures_oi, futures_daily_change_oi=futures_daily_change_oi, futures_volume=_integer(future_quote.get("volume")), data_source="LIVE")
+            repository.add_instrument(symbol=underlying["symbol"], name=str(future.get("name") or underlying["name"]), instrument_key=future_key, exchange=str(future.get("exchange") or underlying["exchange"]), instrument_type="FUT", lot_size=future_lot_size)
+            repository.add_futures_snapshot(timestamp=timestamp, symbol=underlying["symbol"], instrument_key=future_key, expiry=future["parsed_expiry"], lot_size=future_lot_size, spot_price=Decimal(str(spot)), spot_volume=_integer(spot_quote.get("volume") if spot_quote else None), futures_ltp=_number(future_quote.get("last_price")), futures_oi=futures_oi, futures_daily_change_oi=futures_daily_change_oi, futures_volume=_integer(future_quote.get("volume")), data_source="LIVE_V3")
 
-            for strike in chain:
-                for side_name, option_type in (("call_options", "CE"), ("put_options", "PE")):
-                    option = strike.get(side_name)
-                    market = option.get("market_data") if isinstance(option, dict) else None
-                    key = option.get("instrument_key") if isinstance(option, dict) else None
-                    if not key or not isinstance(market, dict):
-                        continue
-                    option_oi = _integer(market.get("oi"))
-                    option_daily_change_oi = _daily_change_oi(option_oi, market.get("prev_oi"))
-                    repository.add_instrument(symbol=underlying["symbol"], name=f"{underlying['symbol']} {strike.get('strike_price')} {option_type}", instrument_key=str(key), exchange=underlying["exchange"], instrument_type=option_type)
-                    repository.add_option_snapshot(timestamp=timestamp, symbol=underlying["symbol"], underlying_instrument_key=underlying["instrument_key"], expiry=datetime.strptime(option_expiry, "%Y-%m-%d").date(), strike_price=Decimal(str(strike["strike_price"])), option_type=option_type, option_instrument_key=str(key), ltp=_number(market.get("ltp")), oi=option_oi, daily_change_oi=option_daily_change_oi, volume=_integer(market.get("volume")), data_source="LIVE")
-                    option_count += 1
+            for expiry, chain in chains:
+                for strike in chain:
+                    for side_name, option_type in (("call_options", "CE"), ("put_options", "PE")):
+                        option = strike.get(side_name)
+                        market = option.get("market_data") if isinstance(option, dict) else None
+                        key = option.get("instrument_key") if isinstance(option, dict) else None
+                        if not key or not isinstance(market, dict):
+                            continue
+                        option_oi = _integer(market.get("oi"))
+                        option_daily_change_oi = _daily_change_oi(option_oi, market.get("prev_oi"))
+                        repository.add_instrument(symbol=underlying["symbol"], name=f"{underlying['symbol']} {strike.get('strike_price')} {option_type}", instrument_key=str(key), exchange=underlying["exchange"], instrument_type=option_type, lot_size=lot_sizes.get(str(key)))
+                        repository.add_option_snapshot(timestamp=timestamp, symbol=underlying["symbol"], underlying_instrument_key=underlying["instrument_key"], expiry=datetime.strptime(expiry, "%Y-%m-%d").date(), strike_price=Decimal(str(strike["strike_price"])), option_type=option_type, option_instrument_key=str(key), lot_size=lot_sizes.get(str(key)), ltp=_number(market.get("ltp")), oi=option_oi, daily_change_oi=option_daily_change_oi, volume=_integer(market.get("volume")), data_source="LIVE_V3_CHAIN")
+                        option_count += 1
 
         return CollectionResult(underlying["symbol"], timestamp, option_expiry, 1, option_count)
 
@@ -184,12 +220,14 @@ class MarketSnapshotCollector:
         trading_date = timestamp.astimezone(timestamp_tz()).date()
         cache_key = (instrument_key, trading_date)
         if cache_key in self._previous_close_cache:
-            return self._previous_close_cache[cache_key]
+            # Scheduled refreshes can revise a daily record during the day.
+            return _previous_futures_close_oi(session, instrument_key, timestamp)
+        try:
+            refresh_daily_closes(session, self.client, instrument_key,
+                                 trading_date - timedelta(days=20), trading_date - timedelta(days=1))
+        except UpstoxError:
+            LOG.warning("Broker daily closing OI unavailable for %s on %s", instrument_key, trading_date)
         baseline = _previous_futures_close_oi(session, instrument_key, timestamp)
-        if baseline is None:
-            try:
-                baseline = _historical_close_oi(self.client, instrument_key, trading_date, self.interval_minutes)
-            except UpstoxError:
-                baseline = None
-        self._previous_close_cache[cache_key] = baseline
+        if baseline is not None:
+            self._previous_close_cache[cache_key] = baseline
         return baseline
