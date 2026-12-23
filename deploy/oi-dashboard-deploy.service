@@ -1,0 +1,11 @@
+[Unit]
+Description=Deploy successful GitHub CI builds of OI Dashboard
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=ubuntu
+Group=ubuntu
+ExecStart=/usr/bin/python3 /home/ubuntu/.local/bin/oi-dashboard-deploy.py
+TimeoutStartSec=900

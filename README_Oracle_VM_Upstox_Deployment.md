@@ -75,6 +75,35 @@ Install `requirements.streamlit-legacy.txt` only if you need that rollback test.
 
 ## Services and logs
 
+### GitHub Actions CI/CD
+
+The workflow `.github/workflows/ci-cd.yml` runs on pull requests to `main`
+and pushes to `main`. Tests run on an isolated GitHub-hosted Ubuntu runner
+with Python 3.12, a disposable PostgreSQL 18 service, mocked broker responses,
+and a Chromium browser. A failed test prevents production deployment.
+
+After a successful workflow on `main`, the VM deployment timer discovers the
+tested commit through GitHub's public Actions API. The VM entrypoint
+is installed at `/home/ubuntu/.local/bin/oi-dashboard-deploy.py` from
+`deploy/deploy_vm.py`. It checks the current `main` SHA, serializes deployments,
+backs up affected source files, updates the application, restarts affected
+services, and checks the HTTP endpoint and service status. It restores the
+previous source on failure. Schema updates are additive; the local backup is
+a source rollback, not a database snapshot.
+
+The production `.env`, database, virtual environment and `tracked_targets.json`
+remain on the VM. The timer checks every three minutes and requires an exact
+match between a successful GitHub workflow's commit and current `main`.
+The public repository makes it possible to deploy without GitHub secrets.
+Changes to the deployment entrypoint itself require updating its installed
+copy using the administrative VM connection. Inspect deployment logs with
+`sudo journalctl -u oi-dashboard-deploy.service`. A failed deployment is
+recorded and held until a newer commit is available.
+
+Check the progress and logs in the GitHub repository's Actions tab. Future
+development should be committed to GitHub before deployment to avoid source
+drift on the VM.
+
 ```bash
 sudo systemctl status upstox-collector upstox-dashboard
 sudo systemctl restart upstox-collector upstox-dashboard

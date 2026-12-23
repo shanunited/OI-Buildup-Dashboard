@@ -1,5 +1,6 @@
-import { timeChart, strikeChart, regimeChart, resetChartZoom } from './charts.js?v=20261117-legend-1';
+import { timeChart, strikeChart, regimeChart, resetChartZoom } from './charts.js?v=20261223-theme-1';
 import { enableChartFullscreen, closeChartFullscreen } from './fullscreen.js?v=20261027-fullscreen-1';
+import { initializeTheme, themeColor } from './theme.js?v=1';
 
 const $ = (id) => document.getElementById(id);
 const state = { authorization: null, overview: null, history: null, timer: null, generation: 0, selection: null };
@@ -133,11 +134,17 @@ function renderArchive() {
     timeChart('futures-rolling-chart', `FUTURES ${$('sampling').value}-MIN ROLLING Δ OI (LOTS)`, [{ label: 'Rolling Δ OI', color: '#a78bfa', field: 'delta_oi_lots' }], rolling, { zero: true });
     const target = $('option-positioning'); target.innerHTML = '<div class="chart-title">OPTION POSITIONING · LATEST WINDOW · OI IN LOTS</div>';
     const latest = Object.values(state.history.options_rolling || {}).flatMap((byStrike) => Object.values(byStrike)).map((series) => series.at(-1)).filter(Boolean).sort((x, y) => Math.abs(y.delta_oi_lots || 0) - Math.abs(x.delta_oi_lots || 0));
-    target.insertAdjacentHTML('beforeend', latest.length ? `<div class="positioning-grid">${latest.map((p) => `<div class="positioning-card ${Number(p.strike_price) === atm ? 'atm-position' : ''}"><b style="color:${esc(p.positioning_color || '#cbd5e1')}">${esc(p.positioning || 'Unclassified')}</b><span>${esc(`${num(p.strike_price)} ${p.option_type}`)}</span><small>Δ OI ${esc(signed(p.delta_oi_lots))} lots · price ${esc(signed(p.price_change))}</small></div>`).join('')}</div>` : '<div class="chart-empty">No stored data available for this selection</div>');
+    target.insertAdjacentHTML('beforeend', latest.length ? `<div class="positioning-grid">${latest.map((p) => `<div class="positioning-card ${Number(p.strike_price) === atm ? 'atm-position' : ''}"><b style="color:${esc(themeColor(p.positioning_color || '#cbd5e1'))}">${esc(p.positioning || 'Unclassified')}</b><span>${esc(`${num(p.strike_price)} ${p.option_type}`)}</span><small>Δ OI ${esc(signed(p.delta_oi_lots))} lots · price ${esc(signed(p.price_change))}</small></div>`).join('')}</div>` : '<div class="chart-empty">No stored data available for this selection</div>');
     enableChartFullscreen(target);
   }
 }
 function updateTimer() { clearInterval(state.timer); const seconds = Number($('refresh-rate').value); if (seconds) state.timer = setInterval(loadDashboard, seconds * 1000); }
+initializeTheme(() => {
+  if (state.overview) {
+    renderHistory(state.history || { symbol: state.overview.instrument.symbol, expiry: state.overview.expiry, trading_date: state.overview.oi_trading_date, futures: [], options: { CE: {}, PE: {} } }, state.overview.atm);
+    renderArchive();
+  }
+});
 $('login-form').addEventListener('submit', async (event) => { event.preventDefault(); $('login-error').textContent = ''; const credentials = new TextEncoder().encode(`${$('username').value}:${$('password').value}`); state.authorization = btoa(Array.from(credentials, (byte) => String.fromCharCode(byte)).join('')); try { let saved = null; try { saved = JSON.parse(localStorage.getItem('oi-dashboard-selection')); } catch {} if (saved?.kind === 'stock' || saved?.kind === 'index') $('kind').value = saved.kind; await loadInstruments(saved?.symbol || 'NIFTY 50'); $('login-view').hidden = true; $('dashboard').hidden = false; if (state.overview) renderOverview(state.overview); if (state.history && state.overview) renderHistory(state.history, state.overview.atm); updateTimer(); } catch (error) { $('login-error').textContent = error.message; state.authorization = null; } });
 $('kind').addEventListener('change', () => loadInstruments().catch((error) => setStatus(error.message, true)));
 $('stock-search').addEventListener('input', filterStocks);

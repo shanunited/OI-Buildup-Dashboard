@@ -109,7 +109,8 @@ class ClosingOITest(unittest.TestCase):
 
     def test_expired_contract_uses_expiry_qualified_daily_endpoint(self):
         client = SimpleNamespace(_get=Mock(return_value={"candles": [candle(date(2026, 10, 20), 12000)]}))
-        records = fetch_daily_closes(client, "NSE_FO|61700", date(2026, 10, 1), DAY, date(2026, 10, 27))
+        with patch('services.closing_oi.now_ist', return_value=datetime(2026, 11, 2, tzinfo=IST)):
+            records = fetch_daily_closes(client, "NSE_FO|61700", date(2026, 10, 1), DAY, date(2026, 10, 27))
         self.assertEqual(records[0]["source"], "UPSTOX_EXPIRED_DAILY")
         self.assertEqual(records[0]["oi"], 12000)
         path = client._get.call_args.args[0]

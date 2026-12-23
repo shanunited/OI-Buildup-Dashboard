@@ -19,8 +19,8 @@ class StubUpstoxClient:
         self.call_key = f"NSE_FO|TEST_CE_{suffix}"
         self.put_key = f"NSE_FO|TEST_PE_{suffix}"
 
-    def option_contracts(self, underlying_key: str) -> list[dict]:
-        return [{"expiry": "2099-09-24", "instrument_key": self.call_key}]
+    def option_contracts(self, underlying_key: str, *, force_refresh: bool = False) -> list[dict]:
+        return [{"expiry": "2099-09-24", "instrument_key": key, "lot_size": 100} for key in (self.call_key, self.put_key)]
 
     def ltp(self, instrument_key: str) -> float:
         return 5291.40

@@ -22,6 +22,8 @@ class DisplayOITest(unittest.TestCase):
         self.session = Session(self.engine)
         self.calendar = patch('services.market_calendar.calendar_data', return_value={})
         self.calendar.start()
+        self.clock = patch('services.closing_oi.now_ist', return_value=datetime(2026, 11, 13, 19, tzinfo=IST))
+        self.clock.start()
         self.client = Mock()
         self.client.historical_candles.return_value = []
         self.quote = with_oi_lots(dict(symbol='ALKEM',contract_symbol='ALKEM26NOVFUT',
@@ -31,6 +33,7 @@ class DisplayOITest(unittest.TestCase):
             data_source='UPSTOX_QUOTE_V3',status='available'))
 
     def tearDown(self):
+        self.clock.stop()
         self.calendar.stop()
         self.session.close()
         self.engine.dispose()

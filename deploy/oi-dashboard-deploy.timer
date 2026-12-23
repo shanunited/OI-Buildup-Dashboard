@@ -1,0 +1,11 @@
+[Unit]
+Description=Check GitHub CI for a new approved OI Dashboard release
+
+[Timer]
+OnBootSec=2min
+OnUnitActiveSec=3min
+AccuracySec=15s
+Unit=oi-dashboard-deploy.service
+
+[Install]
+WantedBy=timers.target

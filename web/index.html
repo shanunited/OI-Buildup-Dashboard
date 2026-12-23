@@ -5,12 +5,18 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#080d17">
   <title>OI Analytics</title>
+  <script>
+    try {
+      if (localStorage.getItem('oi-dashboard-theme') === 'light') document.documentElement.dataset.theme = 'light';
+    } catch {}
+  </script>
   <link rel="stylesheet" href="/assets/app.css">
   <link rel="stylesheet" href="/assets/responsive.css">
   <link rel="stylesheet" href="/assets/enhanced.css?v=20261111-stock-search-1">
+  <link rel="stylesheet" href="/assets/theme.css?v=1">
   <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
   <script src="/assets/vendor/echarts-6.0.0.min.js" defer></script>
-  <script type="module" src="/assets/app.js?v=20261117-legend-1"></script>
+  <script type="module" src="/assets/app.js?v=20261223-theme-1"></script>
 </head>
 <body>
   <section id="login-view" class="login-view">
@@ -18,6 +24,7 @@
       <div class="brand-mark">OI</div>
       <h1>OI Analytics</h1>
       <p>Sign in to view market data.</p>
+      <button type="button" class="theme-toggle" data-theme-toggle>Light mode</button>
       <label for="username">Username</label>
       <input id="username" name="username" autocomplete="username" required>
       <label for="password">Password</label>
@@ -58,7 +65,10 @@
     <main>
       <header class="main-header">
         <div><h1 id="page-title">OI Analytics</h1><p id="updated-at">Waiting for data</p></div>
-        <span class="live-badge">MARKET DATA</span>
+        <div class="header-actions">
+          <button type="button" class="theme-toggle" data-theme-toggle>Light mode</button>
+          <span class="live-badge">MARKET DATA</span>
+        </div>
       </header>
       <div id="status" class="status" role="status" aria-live="polite"></div>
       <section id="market-cards" class="market-grid" aria-label="Market overview"></section>

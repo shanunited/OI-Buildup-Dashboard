@@ -28,7 +28,8 @@ class LiveOITest(unittest.TestCase):
         quote = dict(oi=118824000, previous_oi=118704000, last_price=43.9,
                      ohlc={'ts': int(moment.timestamp() * 1000)})
         collector = MarketSnapshotCollector(client, [])
-        with patch('services.snapshot_collector.session_scope'), patch('services.snapshot_collector.SnapshotRepository') as repo:
+        with patch('services.option_chain.date') as clock, patch('services.snapshot_collector.session_scope'), patch('services.snapshot_collector.SnapshotRepository') as repo:
+            clock.today.return_value = DAY
             for previous in (118704000, None):
                 quote['previous_oi'] = previous
                 collector._collect_underlying(dict(instrument_key='SPOT', symbol='SAGILITY', name='Sagility', exchange='NSE'),
